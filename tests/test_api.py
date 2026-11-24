@@ -247,6 +247,7 @@ def test_admin_catalog_permissions_validation_and_references(api):
     admin = login_as(client, "admin@example.com")
     ordinary = login_as(client, "ordinary@example.com")
     body = {"name": "New City", "country": "Russia", "lat": 55.0, "lon": 49.0}
+    assert client.get("auth/me", headers=ordinary).json()["is_admin"] is False
     assert client.post("admin/cities", headers=ordinary, json=body).status_code == 403
 
     async def promote():
@@ -254,6 +255,7 @@ def test_admin_catalog_permissions_validation_and_references(api):
             await session.execute(update(User).where(User.email == "admin@example.com").values(is_admin=True))
 
     asyncio.run(promote())
+    assert client.get("auth/me", headers=admin).json()["is_admin"] is True
     invalid = client.post("admin/cities", headers=admin, json=body | {"lat": 91})
     assert invalid.status_code == 422
     city = client.post("admin/cities", headers=admin, json=body)

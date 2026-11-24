@@ -5,7 +5,7 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.database import SessionDep
 from backend.models import User
-from backend.schemas.user import AccessToken, Login, UserCreate, UserRead
+from backend.schemas.user import AccessToken, Login, UserCreate, UserProfile, UserRead
 from backend.security import CurrentUser, issue_token, password_hasher, unauthorized
 
 dummy_password_hash = password_hasher.hash("missing-account-password")
@@ -49,6 +49,6 @@ async def login(data: Login, session: SessionDep) -> AccessToken:
     return AccessToken(access_token=issue_token(user))
 
 
-@router.get("/me", response_model=UserRead)
+@router.get("/me", response_model=UserProfile)
 async def me(user: CurrentUser) -> User:
     return user

@@ -67,7 +67,16 @@ import { api, clearSession, hasSession } from './api.js';
   const features = createFeatures({ api, state, esc, selectedTrip, cityById,
     loadItinerary, loadWorkspace, render, notify, openModal });
 
+  function visibleNavItems() {
+    return navItems.filter(([page]) => page !== 'catalog' || state.profile?.is_admin === true);
+  }
+
   function renderCatalog() {
+    if (state.profile?.is_admin !== true) {
+      state.page = 'dashboard';
+      renderDashboard();
+      return;
+    }
     renderShell(features.catalog(), 'Каталог');
   }
 
@@ -76,7 +85,7 @@ import { api, clearSession, hasSession } from './api.js';
       <aside class="sidebar ${state.sidebarOpen?'open':''}">
         <div class="brand"><span class="brand-icon">${icon('plane',25)}</span><span class="brand-word">tripline<span class="brand-dot">.</span><small>YOUR TRAVEL SPACE</small></span></div>
         <div class="sidebar-caption">РАЗДЕЛЫ</div>
-        <nav class="side-nav" aria-label="Основная навигация">${navItems.map(([key,ic,label])=>`<button class="nav-link ${state.page===key?'active':''}" data-action="nav" data-page="${key}">${icon(ic,20)}<span>${label}</span></button>`).join('')}</nav>
+        <nav class="side-nav" aria-label="Основная навигация">${visibleNavItems().map(([key,ic,label])=>`<button class="nav-link ${state.page===key?'active':''}" data-action="nav" data-page="${key}">${icon(ic,20)}<span>${label}</span></button>`).join('')}</nav>
         <div class="side-bottom"><div class="side-tip"><span class="side-tip-icon">✦</span><strong>Мир ждёт!</strong><p>Каждая поездка начинается с одного маленького плана.</p><button data-action="new-trip">Создать поездку ${icon('arrowRight',15)}</button></div><button class="profile-button" data-action="nav" data-page="profile"><span class="profile-avatar">${icon('compass',19)}</span><span class="profile-meta"><strong>${esc(state.profile.name)}</strong><small>Мой профиль</small></span>${icon('chevronRight',17)}</button></div>
       </aside><div class="mobile-scrim ${state.sidebarOpen?'visible':''}" data-action="close-sidebar"></div>
       <main class="main-area"><header class="topbar"><div class="topbar-start"><button class="icon-button mobile-toggle" aria-label="Открыть меню" data-action="toggle-sidebar">${icon('menu',22)}</button><div class="breadcrumbs">Пространство путешествий <span>/</span> <strong>${esc(title)}</strong></div></div><div class="topbar-actions"><button class="top-avatar" title="Профиль" data-action="nav" data-page="profile">${esc((state.profile.name||'П').slice(0,1).toUpperCase())}</button></div></header>
@@ -170,7 +179,7 @@ import { api, clearSession, hasSession } from './api.js';
       </article>`;
     }).join('');
     const content=`<button class="back-link" data-action="nav" data-page="trips">${icon('arrowLeft',17)} Все поездки</button><div class="planner-banner"><div><span>${esc(city.emoji)} ${esc(city.country)} · ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)}</span><h2>${esc(trip.title)}</h2><p>${dayCount(trip.startDate,trip.endDate)} дн. · ${trip.items.length} мест · ${complete} посещено</p></div><div class="planner-banner-actions">${features.tripControls(trip)}<button class="btn btn-lightoutline" data-action="confirm-delete">${icon('trash',16)} Удалить</button></div></div><div class="planner-layout"><div class="planner-left"><section class="panel route-panel"><div class="panel-head"><div><span class="eyebrow">ТВОЙ ПЛАН</span><h3>Маршрут по городу</h3></div><span class="small-count">${trip.items.length} остановок</span></div><div class="route-timeline">${routeItems||'<div class="empty-state small">В маршруте пока нет мест. Добавьте первую остановку ниже.</div>'}</div><div class="add-stop"><div><strong>Добавить остановку</strong><small>Выберите место из каталога</small></div><button class="small-add" data-action="add-place" ${!available.length?'disabled':''}>${icon('plus',17)} Добавить</button></div></section><section class="panel recommendations"><div class="panel-head"><div><span class="eyebrow">ИДЕИ ДЛЯ ВАС</span><h3>Места неподалёку</h3></div></div><div class="rec-list">${available.length?available.slice(0,3).map(p=>`<div class="rec-row"><span class="rec-emoji">${p.kind==='Музей'?'🏛️':p.kind==='Прогулка'?'🌿':'📍'}</span><div><strong>${esc(p.name)}</strong><small>${esc(p.kind)}</small></div><button data-action="quick-add" data-place="${esc(p.id)}" aria-label="Добавить ${esc(p.name)}">${icon('plus',17)}</button></div>`).join(''):'<p class="muted-empty">Все доступные места уже добавлены.</p>'}</div></section></div>
-    <div class="planner-right">${features.routePanel(trip)}<section class="panel progress-panel"><div class="panel-head"><div><span class="eyebrow">ДВИГАЙСЯ ВПЕРЁД</span><h3>Прогресс поездки</h3></div><strong class="large-percent">${progress(trip)}%</strong></div><div class="progress-track big"><span style="width:${progress(trip)}%"></span></div><div class="progress-summary"><span>${icon('circleCheck',17)} ${complete} посещено</span><span>${trip.stats.total-complete} осталось</span></div>${progress(trip)===100&&trip.items.length?'<p class="completion-note">✦ Отлично! Все места из маршрута посещены.</p>':''}</section></div></div>`;
+    <div class="planner-right"><section class="panel progress-panel"><div class="panel-head"><div><span class="eyebrow">ДВИГАЙСЯ ВПЕРЁД</span><h3>Прогресс поездки</h3></div><strong class="large-percent">${progress(trip)}%</strong></div><div class="progress-track big"><span style="width:${progress(trip)}%"></span></div><div class="progress-summary"><span>${icon('circleCheck',17)} ${complete} посещено</span><span>${trip.stats.total-complete} осталось</span></div>${progress(trip)===100&&trip.items.length?'<p class="completion-note">✦ Отлично! Все места из маршрута посещены.</p>':''}</section></div></div>`;
     renderShell(content,'Мой маршрут','ПЛАНИРОВАНИЕ ПОЕЗДКИ');
   }
 
@@ -315,16 +324,6 @@ import { api, clearSession, hasSession } from './api.js';
         item.visit = await api.visit(trip.id, item.id);
       }));
     }
-    if (includeVisits) {
-      try {
-        trip.walkingRoute = await api.walkingRoute(trip.id);
-        trip.walkingError = '';
-      } catch (error) {
-        if (error.status === 401) throw error;
-        trip.walkingRoute = null;
-        trip.walkingError = error.message;
-      }
-    }
     trip.items = items;
     trip.stats = stats;
   }
@@ -391,7 +390,7 @@ import { api, clearSession, hasSession } from './api.js';
       }
       if (window.location.hash.slice(1) !== route) return;
     } else {
-      state.page = section === 'profile' || navItems.some(([name]) => name === section) ? section : 'dashboard';
+      state.page = section === 'profile' || visibleNavItems().some(([name]) => name === section) ? section : 'dashboard';
     }
     if (state.page === 'catalog') {
       const city = cityById(state.catalogCity) || state.cities[0];

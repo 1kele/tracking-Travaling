@@ -22,6 +22,10 @@ class UserRead(BaseModel):
     name: str
 
 
+class UserProfile(UserRead):
+    is_admin: bool
+
+
 class AccessToken(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
