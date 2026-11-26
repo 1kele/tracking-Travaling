@@ -16,7 +16,7 @@ router = APIRouter(
 
 @router.post("", response_model=CityRead, status_code=201)
 async def create_city(data: CityCreate, session: SessionDep) -> City:
-    city = City(**data.model_dump())
+    city = City(**data.model_dump(mode="json"))
     session.add(city)
     await CatalogService(session).commit()
     return city
@@ -26,7 +26,7 @@ async def create_city(data: CityCreate, session: SessionDep) -> City:
 async def edit_city(city_id: ResourceId, data: CityUpdate, session: SessionDep) -> City:
     service = CatalogService(session)
     city = await service.city(city_id)
-    for key, value in data.model_dump(exclude_unset=True).items():
+    for key, value in data.model_dump(exclude_unset=True, mode="json").items():
         setattr(city, key, value)
     await service.commit()
     return city
@@ -46,7 +46,7 @@ async def create_place(
 ) -> Place:
     service = CatalogService(session)
     await service.city(city_id)
-    place = Place(city_id=city_id, **data.model_dump())
+    place = Place(city_id=city_id, **data.model_dump(mode="json"))
     session.add(place)
     await service.commit()
     return place
@@ -58,7 +58,7 @@ async def edit_place(
 ) -> Place:
     service = CatalogService(session)
     place = await service.place(city_id, place_id)
-    changes = data.model_dump(exclude_unset=True)
+    changes = data.model_dump(exclude_unset=True, mode="json")
     if any(getattr(place, key) != changes.get(key, getattr(place, key)) for key in ("lat", "lon")):
         await service.invalidate_place_routes(place_id)
     for key, value in changes.items():

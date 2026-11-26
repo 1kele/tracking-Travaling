@@ -1,6 +1,6 @@
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
 
 class CityRead(BaseModel):
@@ -11,6 +11,8 @@ class CityRead(BaseModel):
     country: str
     lat: float
     lon: float
+    description: str | None = None
+    image_url: str | None = None
 
 
 class PlaceRead(BaseModel):
@@ -23,6 +25,8 @@ class PlaceRead(BaseModel):
     address: str
     lat: float
     lon: float
+    description: str | None = None
+    image_url: str | None = None
 
 
 class CityCreate(BaseModel):
@@ -32,6 +36,8 @@ class CityCreate(BaseModel):
     country: str = Field(min_length=1, max_length=120)
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
     lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    description: str | None = Field(default=None, min_length=1, max_length=10000)
+    image_url: HttpUrl | None = Field(default=None, max_length=2048)
 
 
 class CatalogUpdate(BaseModel):
@@ -41,7 +47,10 @@ class CatalogUpdate(BaseModel):
     def validate_changes(self) -> Self:
         if not self.model_fields_set:
             raise ValueError("Provide at least one field")
-        if any(getattr(self, name) is None for name in self.model_fields_set):
+        if any(
+            getattr(self, name) is None
+            for name in self.model_fields_set - {"description", "image_url"}
+        ):
             raise ValueError("Changed fields cannot be null")
         return self
 
@@ -51,6 +60,8 @@ class CityUpdate(CatalogUpdate):
     country: str | None = Field(default=None, min_length=1, max_length=120)
     lat: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
     lon: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
+    description: str | None = Field(default=None, min_length=1, max_length=10000)
+    image_url: HttpUrl | None = Field(default=None, max_length=2048)
 
 
 class PlaceCreate(BaseModel):
@@ -61,6 +72,8 @@ class PlaceCreate(BaseModel):
     address: str = Field(min_length=1, max_length=255)
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
     lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    description: str | None = Field(default=None, min_length=1, max_length=10000)
+    image_url: HttpUrl | None = Field(default=None, max_length=2048)
 
 
 class PlaceUpdate(CatalogUpdate):
@@ -69,3 +82,5 @@ class PlaceUpdate(CatalogUpdate):
     address: str | None = Field(default=None, min_length=1, max_length=255)
     lat: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
     lon: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
+    description: str | None = Field(default=None, min_length=1, max_length=10000)
+    image_url: HttpUrl | None = Field(default=None, max_length=2048)

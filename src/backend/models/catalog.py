@@ -1,4 +1,4 @@
-from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.models.base import Base
@@ -17,6 +17,8 @@ class City(Base):
     country: Mapped[str] = mapped_column(String(120))
     lat: Mapped[float]
     lon: Mapped[float]
+    description: Mapped[str | None] = mapped_column(Text)
+    image_url: Mapped[str | None] = mapped_column(String(2048))
 
 
 class Place(Base):
@@ -33,3 +35,5 @@ class Place(Base):
     address: Mapped[str] = mapped_column(String(255))
     lat: Mapped[float]
     lon: Mapped[float]
+    description: Mapped[str | None] = mapped_column(Text)
+    image_url: Mapped[str | None] = mapped_column(String(2048))

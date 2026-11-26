@@ -368,3 +368,45 @@ def test_concurrent_reorders_keep_unique_positions(api):
     saved = client.get(path, headers=headers).json()
     assert {item["id"] for item in saved} == set(ids)
     assert [item["position"] for item in saved] == [1, 2, 3]
+
+
+def test_catalog_descriptions_and_photo_urls(api):
+    from sqlalchemy import update
+    client, _, sessions = api
+    admin = login_as(client, "catalog-media@example.com")
+
+    async def promote():
+        async with sessions.begin() as session:
+            await session.execute(update(User).where(User.email == "catalog-media@example.com").values(is_admin=True))
+
+    asyncio.run(promote())
+    fields = {
+        "name": "Media City", "country": "Country", "lat": 55.0, "lon": 49.0,
+        "description": "City history", "image_url": "https://example.com/city.jpg",
+    }
+    created = client.post("admin/cities", headers=admin, json=fields)
+    assert created.status_code == 201, created.text
+    city_id = created.json()["id"]
+    assert created.json()["image_url"] == fields["image_url"]
+    cities = client.get("cities").json()
+    assert next(city for city in cities if city["id"] == city_id)["description"] == "City history"
+    path = f"admin/cities/{city_id}"
+    assert client.patch(path, headers=admin, json={"image_url": "file:///tmp/photo.jpg"}).status_code == 422
+    assert client.patch(path, headers=admin, json={"name": None}).status_code == 422
+    place_data = {
+        "name": "Museum", "category": "museum", "address": "Street",
+        "lat": 55, "lon": 49, "description": "Art collection",
+        "image_url": "https://example.com/museum.jpg",
+    }
+    place = client.post(f"{path}/places", headers=admin, json=place_data)
+    assert place.status_code == 201, place.text
+    assert client.get(f"cities/{city_id}/places").json()[0]["description"] == "Art collection"
+    cleared = client.patch(path, headers=admin, json={"image_url": None, "description": None})
+    assert cleared.status_code == 200
+    assert cleared.json()["image_url"] is None and cleared.json()["description"] is None
+    changed = client.patch(
+        f"{path}/places/{place.json()['id']}", headers=admin, json={"description": "New description", "image_url": None},
+    )
+    assert changed.status_code == 200
+    assert changed.json()["description"] == "New description"
+    assert changed.json()["image_url"] is None
