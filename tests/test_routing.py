@@ -45,3 +45,26 @@ def test_provider_outage(monkeypatch):
     with pytest.raises(HTTPException) as error:
         ValhallaClient(RoutingSettings(_env_file=None)).calculate([(55, 49), (56, 49)])
     assert error.value.status_code == 503
+
+
+def test_matrix_uses_driving_times_and_validates_cells(monkeypatch):
+    from backend.services import routing
+
+    captured = {}
+
+    def respond(request, timeout, context):
+        captured.update(json.loads(request.data))
+        assert request.full_url.endswith("/sources_to_targets")
+        return BytesIO(json.dumps({"sources_to_targets": [
+            [{"from_index": 0, "to_index": 0, "time": 0}, {"from_index": 0, "to_index": 1, "time": 50}],
+            [{"from_index": 1, "to_index": 0, "time": None}, {"from_index": 1, "to_index": 1, "time": 0}],
+        ]}).encode())
+
+    monkeypatch.setattr(routing, "urlopen", respond)
+    result = ValhallaClient().matrix([(55, 49), (56, 49)], "driving")
+    assert result == [[0, 50], [None, 0]]
+    assert captured["costing"] == "auto"
+    monkeypatch.setattr(routing, "urlopen", lambda *args, **kwargs: BytesIO(b'{"sources_to_targets":[]}'))
+    with pytest.raises(HTTPException) as error:
+        ValhallaClient().matrix([(55, 49), (56, 49)], "driving")
+    assert error.value.status_code == 502

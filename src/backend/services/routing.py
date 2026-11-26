@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.config import RoutingSettings
 from backend.models import City, ItineraryItem, Place, Route, Trip
 from backend.schemas.trip import RouteBuild
+from backend.services.route_optimizer import optimal_stop_order
 
 
 class PathGeometry(BaseModel):
@@ -39,20 +40,23 @@ class WalkingPath(BaseModel):
     geometry: PathGeometry
 
 
+class MatrixCell(BaseModel):
+    from_index: int
+    to_index: int
+    time: float | None = Field(ge=0, le=1_000_000_000, allow_inf_nan=False)
+
+
+class MatrixResponse(BaseModel):
+    sources_to_targets: list[list[MatrixCell]]
+
+
 class ValhallaClient:
     def __init__(self, settings: RoutingSettings | None = None):
         self.settings = settings or RoutingSettings()
 
-    def calculate(self, points: list[tuple[float, float]], mode: str = "walking") -> WalkingPath:
-        payload = {
-            "locations": [{"lat": lat, "lon": lon, "type": "break"} for lat, lon in points],
-            "costing": "auto" if mode == "driving" else "pedestrian",
-            "units": "kilometers",
-            "format": "osrm",
-            "shape_format": "geojson",
-        }
+    def _request(self, endpoint: str, payload: dict) -> dict:
         request = Request(
-            self.settings.ROUTING_BASE_URL.rstrip("/") + "/route",
+            self.settings.ROUTING_BASE_URL.rstrip("/") + endpoint,
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json", "User-Agent": "TrackingTraveling/0.1"},
         )
@@ -73,13 +77,49 @@ class ValhallaClient:
             raise HTTPException(502, "Routing provider response is too large")
         try:
             result = json.loads(raw)
+            if not isinstance(result, dict):
+                raise ValueError("Invalid routing response")
+            return result
+        except ValueError:
+            raise HTTPException(502, "Invalid response from routing provider") from None
+
+    def calculate(self, points: list[tuple[float, float]], mode: str = "walking") -> WalkingPath:
+        result = self._request("/route", {
+            "locations": [{"lat": lat, "lon": lon, "type": "break"} for lat, lon in points],
+            "costing": "auto" if mode == "driving" else "pedestrian",
+            "units": "kilometers",
+            "format": "osrm",
+            "shape_format": "geojson",
+        })
+        try:
             if result.get("code") == "NoRoute":
                 raise HTTPException(422, "No route available for these stops")
             if result.get("code") != "Ok":
                 raise ValueError("Invalid routing result")
             return WalkingPath.model_validate(result["routes"][0])
-        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        except (ValueError, KeyError, IndexError, TypeError):
             raise HTTPException(502, "Invalid response from routing provider") from None
+
+    def matrix(self, points: list[tuple[float, float]], mode: str) -> list[list[float | None]]:
+        locations = [{"lat": lat, "lon": lon} for lat, lon in points]
+        result = self._request("/sources_to_targets", {
+            "sources": locations,
+            "targets": locations,
+            "costing": "auto" if mode == "driving" else "pedestrian",
+            "units": "kilometers",
+            "verbose": True,
+        })
+        try:
+            rows = MatrixResponse.model_validate(result).sources_to_targets
+            if len(rows) != len(points) or any(len(row) != len(points) for row in rows):
+                raise ValueError("Matrix dimensions do not match stops")
+            for source, row in enumerate(rows):
+                for target, cell in enumerate(row):
+                    if cell.from_index != source or cell.to_index != target:
+                        raise ValueError("Matrix cell order does not match stops")
+            return [[cell.time for cell in row] for row in rows]
+        except ValueError:
+            raise HTTPException(502, "Invalid routing duration matrix") from None
 
 
 class RouteService:
@@ -114,6 +154,13 @@ class RouteService:
             by_id[end_id],
         ]
         points = [(stop.lat, stop.lon) for stop in stops]
+        if options.optimize:
+            if len(stops) > 12:
+                raise HTTPException(422, "Exact optimization supports up to 12 stops")
+            durations = await run_in_threadpool(self.client.matrix, points, options.mode)
+            order = optimal_stop_order(durations)
+            stops = [stops[index] for index in order]
+            points = [points[index] for index in order]
         path = await run_in_threadpool(self.client.calculate, points, options.mode)
         route = await self.session.scalar(select(Route).where(Route.trip_id == trip.id))
         if route is None:
@@ -124,7 +171,7 @@ class RouteService:
         route.stop_ids = [stop.id for stop in stops]
         route.geometry = path.geometry.model_dump(mode="json")
         route.mode = options.mode
-        route.optimized = False
+        route.optimized = options.optimize
         route.duration_seconds = path.duration
         route.provider = "valhalla"
         route.calculated_at = datetime.now(timezone.utc)

@@ -453,3 +453,52 @@ def test_driving_route_endpoints_and_legacy_request(api, monkeypatch):
     assert legacy.status_code == 200
     assert legacy.json()["mode"] == "walking"
     assert legacy.json()["stop_ids"] == ids
+
+
+def test_optimized_route_keeps_endpoints_and_saved_result_on_failure(api, monkeypatch):
+    from fastapi import HTTPException
+    from backend.routers.routes import routing_client
+    from backend.services.routing import WalkingPath
+
+    class FakeRoutingClient:
+        def matrix(self, points, mode):
+            assert mode == "driving"
+            return [[0, 10, 1, 20], [10, 0, 10, 1], [10, 1, 0, 10], [10, 10, 10, 0]]
+
+        def calculate(self, points, mode="walking"):
+            return WalkingPath(distance=1500, duration=180,
+                geometry={"type": "LineString", "coordinates": [[lon, lat] for lat, lon in points]})
+
+    client, (city_id, place_id, _), _ = api
+    monkeypatch.setitem(app.dependency_overrides, routing_client, FakeRoutingClient)
+    headers = login_as(client, "optimizer@example.com")
+    trip = client.post("trips", headers=headers, json={
+        "city_id": city_id, "title": "Optimize", "start_date": "2026-12-04", "end_date": "2026-12-06",
+    }).json()
+    path = f"trips/{trip['id']}"
+    ids = [client.post(f"{path}/items", headers=headers, json={
+        "place_id": place_id, "position": pos,
+    }).json()["id"] for pos in (1, 2, 3, 4)]
+    response = client.post(f"{path}/route", headers=headers, json={
+        "mode": "driving", "optimize": True,
+        "start_item_id": ids[0], "end_item_id": ids[3],
+    })
+    assert response.status_code == 200, response.text
+    route = response.json()
+    assert route["stop_ids"] == [ids[0], ids[2], ids[1], ids[3]]
+    assert route["optimized"] is True and route["mode"] == "driving"
+    assert client.get(f"{path}/route", headers=headers).json() == route
+    assert [item["id"] for item in client.get(f"{path}/items", headers=headers).json()] == ids
+
+    class UnreachableClient(FakeRoutingClient):
+        def matrix(self, points, mode):
+            return [[0 if row == col else None for col in range(4)] for row in range(4)]
+
+    monkeypatch.setitem(app.dependency_overrides, routing_client, UnreachableClient)
+    failed = client.post(f"{path}/route", headers=headers, json={"mode": "driving", "optimize": True})
+    assert failed.status_code == 422
+    assert client.get(f"{path}/route", headers=headers).json() == route
+    for pos in range(5, 14):
+        assert client.post(f"{path}/items", headers=headers, json={"place_id": place_id, "position": pos}).status_code == 201
+    assert client.post(f"{path}/route", headers=headers, json={"optimize": True}).status_code == 422
+    assert client.get(f"{path}/route", headers=headers).status_code == 404
