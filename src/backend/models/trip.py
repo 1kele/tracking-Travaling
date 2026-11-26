@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, JSON, String
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, ForeignKey, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.models.base import Base
@@ -44,6 +44,7 @@ class Route(Base):
     __table_args__ = (
         CheckConstraint("distance_km >= 0", name="ck_routes_distance"),
         CheckConstraint("duration_minutes >= 0", name="ck_routes_duration"),
+        CheckConstraint("mode IN ('walking', 'driving')", name="ck_routes_mode"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -57,3 +58,7 @@ class Route(Base):
     geometry: Mapped[dict | None] = mapped_column(JSON)
     provider: Mapped[str | None] = mapped_column(String(40))
     calculated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    mode: Mapped[str] = mapped_column(String(16), server_default="walking")
+    optimized: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    duration_seconds: Mapped[float | None]

@@ -26,6 +26,8 @@ def test_provider_request_and_invalid_geometry(monkeypatch):
     assert captured["costing"] == "pedestrian"
     assert captured["shape_format"] == "geojson"
     assert captured["locations"][0] == {"lat": 55.7, "lon": 49.1, "type": "break"}
+    ValhallaClient().calculate([(55.7, 49.1), (55.8, 49.2)], "driving")
+    assert captured["costing"] == "auto"
 
     monkeypatch.setattr(routing, "urlopen", lambda *args, **kwargs: BytesIO(b'{"code":"Ok","routes":[]}'))
     with pytest.raises(HTTPException) as error:

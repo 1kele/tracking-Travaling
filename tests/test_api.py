@@ -287,7 +287,7 @@ def test_route_build_read_and_invalidation(api, monkeypatch):
     from backend.services.routing import WalkingPath
 
     class FakeRoutingClient:
-        def calculate(self, points):
+        def calculate(self, points, mode="walking"):
             return WalkingPath(
                 distance=1250, duration=901,
                 geometry={"type": "LineString", "coordinates": [[lon, lat] for lat, lon in points]},
@@ -318,7 +318,7 @@ def test_route_build_read_and_invalidation(api, monkeypatch):
     assert client.post(f"{path}/route", headers=owner).json()["id"] == route["id"]
 
     class FailedRoutingClient:
-        def calculate(self, points):
+        def calculate(self, points, mode="walking"):
             raise HTTPException(503, "Provider unavailable")
 
     monkeypatch.setitem(app.dependency_overrides, routing_client, FailedRoutingClient)
@@ -410,3 +410,46 @@ def test_catalog_descriptions_and_photo_urls(api):
     assert changed.status_code == 200
     assert changed.json()["description"] == "New description"
     assert changed.json()["image_url"] is None
+
+
+def test_driving_route_endpoints_and_legacy_request(api, monkeypatch):
+    from backend.routers.routes import routing_client
+    from backend.services.routing import WalkingPath
+
+    calls = []
+
+    class FakeRoutingClient:
+        def calculate(self, points, mode="walking"):
+            calls.append((points, mode))
+            return WalkingPath(
+                distance=2300, duration=1250,
+                geometry={"type": "LineString", "coordinates": [[lon, lat] for lat, lon in points]},
+            )
+
+    client, (city_id, place_id, _), _ = api
+    monkeypatch.setitem(app.dependency_overrides, routing_client, FakeRoutingClient)
+    owner = login_as(client, "driver@example.com")
+    trip = client.post("trips", headers=owner, json={
+        "city_id": city_id, "title": "Driving", "start_date": "2026-12-04", "end_date": "2026-12-06",
+    }).json()
+    path = f"trips/{trip['id']}"
+    ids = [client.post(f"{path}/items", headers=owner, json={
+        "place_id": place_id, "position": pos,
+    }).json()["id"] for pos in (1, 2, 3)]
+    built = client.post(f"{path}/route", headers=owner, json={
+        "mode": "driving", "start_item_id": ids[2], "end_item_id": ids[0],
+    })
+    assert built.status_code == 200, built.text
+    route = built.json()
+    assert calls[-1][1] == "driving"
+    assert route["stop_ids"] == [ids[2], ids[1], ids[0]]
+    assert route["start_item_id"] == ids[2] and route["end_item_id"] == ids[0]
+    assert route["duration_seconds"] == 1250
+    assert route["mode"] == "driving"
+    assert client.get(f"{path}/route", headers=owner).json() == route
+    assert client.post(f"{path}/route", headers=owner, json={"start_item_id": 999999}).status_code == 422
+    assert client.post(f"{path}/route", headers=owner, json={"mode": "airplane"}).status_code == 422
+    legacy = client.post(f"{path}/route", headers=owner)
+    assert legacy.status_code == 200
+    assert legacy.json()["mode"] == "walking"
+    assert legacy.json()["stop_ids"] == ids

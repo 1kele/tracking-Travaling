@@ -6,10 +6,10 @@ from sqlalchemy import select
 from backend.database import SessionDep
 from backend.models import Route
 from backend.routers.trips import LockedTrip, OwnedTrip
-from backend.schemas.trip import RouteRead
+from backend.schemas.trip import RouteBuild, RouteRead
 from backend.services.routing import RouteService, ValhallaClient
 
-router = APIRouter(prefix="/trips/{trip_id}/route", tags=["walking route"])
+router = APIRouter(prefix="/trips/{trip_id}/route", tags=["routes"])
 
 
 def routing_client() -> ValhallaClient:
@@ -20,8 +20,9 @@ def routing_client() -> ValhallaClient:
 async def build_route(
     trip: LockedTrip, session: SessionDep,
     client: Annotated[ValhallaClient, Depends(routing_client)],
+    data: RouteBuild | None = None,
 ) -> Route:
-    return await RouteService(session, client).build(trip)
+    return await RouteService(session, client).build(trip, data)
 
 
 @router.get("", response_model=RouteRead)

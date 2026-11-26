@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.config import RoutingSettings
 from backend.models import City, ItineraryItem, Place, Route, Trip
+from backend.schemas.trip import RouteBuild
 
 
 class PathGeometry(BaseModel):
@@ -42,10 +43,10 @@ class ValhallaClient:
     def __init__(self, settings: RoutingSettings | None = None):
         self.settings = settings or RoutingSettings()
 
-    def calculate(self, points: list[tuple[float, float]]) -> WalkingPath:
+    def calculate(self, points: list[tuple[float, float]], mode: str = "walking") -> WalkingPath:
         payload = {
             "locations": [{"lat": lat, "lon": lon, "type": "break"} for lat, lon in points],
-            "costing": "pedestrian",
+            "costing": "auto" if mode == "driving" else "pedestrian",
             "units": "kilometers",
             "format": "osrm",
             "shape_format": "geojson",
@@ -64,7 +65,7 @@ class ValhallaClient:
                 raw = response.read(4_000_001)
         except HTTPError as error:
             if error.code in (400, 404):
-                raise HTTPException(422, "No walking route available for these stops") from None
+                raise HTTPException(422, "No route available for these stops") from None
             raise HTTPException(503, "Routing provider is unavailable") from None
         except (URLError, TimeoutError, OSError):
             raise HTTPException(503, "Routing provider is unavailable") from None
@@ -73,7 +74,7 @@ class ValhallaClient:
         try:
             result = json.loads(raw)
             if result.get("code") == "NoRoute":
-                raise HTTPException(422, "No walking route available for these stops")
+                raise HTTPException(422, "No route available for these stops")
             if result.get("code") != "Ok":
                 raise ValueError("Invalid routing result")
             return WalkingPath.model_validate(result["routes"][0])
@@ -86,7 +87,8 @@ class RouteService:
         self.session = session
         self.client = client
 
-    async def build(self, trip: Trip) -> Route:
+    async def build(self, trip: Trip, options: RouteBuild | None = None) -> Route:
+        options = options or RouteBuild()
         # Coordinate edits and route builds serialize on the city row.
         await self.session.scalar(
             select(City).where(City.id == trip.city_id).with_for_update()
@@ -98,10 +100,21 @@ class RouteService:
             .order_by(ItineraryItem.position)
         )).all())
         if not 2 <= len(stops) <= 50:
-            raise HTTPException(422, "A walking route needs between 2 and 50 stops")
-        path = await run_in_threadpool(
-            self.client.calculate, [(stop.lat, stop.lon) for stop in stops]
-        )
+            raise HTTPException(422, "A route needs between 2 and 50 stops")
+        by_id = {stop.id: stop for stop in stops}
+        start_id = options.start_item_id or stops[0].id
+        end_id = options.end_item_id or stops[-1].id
+        if start_id not in by_id or end_id not in by_id:
+            raise HTTPException(422, "Route endpoints must belong to this trip")
+        if start_id == end_id:
+            raise HTTPException(422, "Start and end must be different itinerary items")
+        stops = [
+            by_id[start_id],
+            *(stop for stop in stops if stop.id not in (start_id, end_id)),
+            by_id[end_id],
+        ]
+        points = [(stop.lat, stop.lon) for stop in stops]
+        path = await run_in_threadpool(self.client.calculate, points, options.mode)
         route = await self.session.scalar(select(Route).where(Route.trip_id == trip.id))
         if route is None:
             route = Route(trip_id=trip.id)
@@ -110,6 +123,9 @@ class RouteService:
         route.duration_minutes = math.ceil(path.duration / 60)
         route.stop_ids = [stop.id for stop in stops]
         route.geometry = path.geometry.model_dump(mode="json")
+        route.mode = options.mode
+        route.optimized = False
+        route.duration_seconds = path.duration
         route.provider = "valhalla"
         route.calculated_at = datetime.now(timezone.utc)
         await self.session.commit()
