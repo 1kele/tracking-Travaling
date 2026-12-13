@@ -2737,3 +2737,7 @@ textarea:focus-visible {
   line-height: 14px;
   font-size: 11px;
 }
+
+.leaflet-control-attribution .leaflet-attribution-flag {
+  display: none !important;
+}
