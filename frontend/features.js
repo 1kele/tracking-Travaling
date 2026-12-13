@@ -49,7 +49,9 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
             field('address', 'Адрес', record.address, 'text', 'required maxlength="255"') :
             field('country', 'Страна', record.country, 'text', 'required maxlength="120"')) +
           field('lat', 'Широта', record.lat, 'number', 'required min="-90" max="90" step="any"') +
-          field('lon', 'Долгота', record.lon, 'number', 'required min="-180" max="180" step="any"')
+          field('lon', 'Долгота', record.lon, 'number', 'required min="-180" max="180" step="any"') +
+          field('description', 'Описание', record.description, 'text', 'maxlength="10000"') +
+          field('image_url', 'Ссылка на фотографию', record.image_url, 'url', 'maxlength="2048"')
         )];
       }
       case 'catalog-delete':
@@ -80,38 +82,6 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
       </div>${item.plannedTime ? `<p>Запланировано (UTC): ${esc(item.plannedTime.slice(0, 16).replace('T', ' '))}</p>` : ''}`;
   }
 
-  function routePanel(trip) {
-    const route = trip.walkingRoute;
-    let map = '';
-    const points = route?.geometry?.coordinates;
-    if (points?.length > 1) {
-      const latitude = points.reduce((sum, point) => sum + point[1], 0) / points.length;
-      const projected = points.map(([lon, lat]) => [
-        lon * Math.cos(latitude * Math.PI / 180), lat
-      ]);
-      const xs = projected.map(point => point[0]);
-      const ys = projected.map(point => point[1]);
-      const minX = xs.reduce((a, b) => Math.min(a, b));
-      const maxX = xs.reduce((a, b) => Math.max(a, b));
-      const minY = ys.reduce((a, b) => Math.min(a, b));
-      const maxY = ys.reduce((a, b) => Math.max(a, b));
-      const scale = 340 / Math.max(maxX - minX, maxY - minY, 0.00001);
-      const line = projected.map(([x, y]) => `${20 + (x - minX) * scale},${20 + (maxY - y) * scale}`).join(' ');
-      map = `<svg class="walking-geometry" viewBox="0 0 380 380" role="img" aria-label="Геометрия пешеходного пути, север сверху">
-        <polyline points="${line}" fill="none" stroke="#335d51" stroke-width="3" stroke-linejoin="round"/></svg>
-        <p>Пешеходный путь · север сверху</p>`;
-    }
-    const city = cityById(trip.cityId);
-    return `<section class="panel"><h3>Пешеходный маршрут</h3>
-      ${route ? `<p>${esc(route.distance_km)} км · ${esc(route.duration_minutes)} мин</p>${map}
-        <p>Рассчитан ${esc(new Date(route.calculated_at).toLocaleString('ru-RU'))}</p>` :
-        '<p>Добавьте от 2 до 50 остановок и рассчитайте пешеходный путь.</p>'}
-      ${trip.walkingError ? `<p role="alert" class="form-error">${esc(trip.walkingError)}</p>` : ''}
-      ${button('calculate-route', route ? 'Пересчитать' : 'Рассчитать', trip.items.length < 2 || trip.items.length > 50 ? 'disabled' : '')}
-      <a class="map-external" href="https://www.openstreetmap.org/#map=13/${Number(city.lat)}/${Number(city.lon)}" target="_blank" rel="noopener noreferrer">Открыть город на OpenStreetMap</a>
-    </section>`;
-  }
-
   function catalog() {
     const city = cityById(state.catalogCity) || state.cities[0];
     return `<section class="panel"><h2>Управление каталогом</h2>
@@ -123,7 +93,8 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
       ${city ? `<div class="catalog-actions">${button('edit-city', 'Изменить город')}
         ${button('delete-city', 'Удалить город')}${button('new-place', 'Добавить место')}</div>
         <div class="notes-list">${(city.places || []).map(place => `<article class="note-preview"><h3>${esc(place.name)}</h3>
-          <p>${esc(place.kind)} · ${esc(place.desc)}</p>
+          <p>${esc(place.kind)} · ${esc(place.address)}</p>
+          <p>${esc(place.description || '')}</p>
           ${button('edit-place', 'Изменить', `data-id="${place.id}"`)}
           ${button('delete-place', 'Удалить', `data-id="${place.id}"`)}</article>`).join('')}</div>` : ''}
     </section>`;
@@ -180,17 +151,6 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
         trip.items.find(item => item.id === context.itemId).notes = await api.notes(trip.id, context.itemId);
         notify('Заметка удалена');
         return true;
-      case 'calculate-route':
-        try {
-          trip.walkingRoute = await api.calculateRoute(trip.id);
-          trip.walkingError = '';
-          notify('Маршрут рассчитан');
-        } catch (error) {
-          trip.walkingError = error.message;
-          render();
-          throw error;
-        }
-        return true;
       case 'new-city':
       case 'edit-city':
       case 'delete-city':
@@ -202,7 +162,7 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
           city.places.find(entry => entry.id === itemId) : city;
         context = { place, cityId: place || record ? city?.id : null,
           placeId: place ? record?.id : null,
-          record: place && record ? { ...record, category: record.kind, address: record.desc } : record };
+          record: place && record ? { ...record, category: record.kind, address: record.address } : record };
         openModal(name.startsWith('delete') ? 'catalog-delete' : 'catalog-edit');
         return true;
       }
@@ -233,6 +193,8 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
         await api.saveNote(trip.id, context.itemId, context.noteId, fields.text.trim());
         break;
       case 'catalog-edit':
+        fields.description = fields.description.trim() || null;
+        fields.image_url = fields.image_url.trim() || null;
         fields.lat = Number(fields.lat);
         fields.lon = Number(fields.lon);
         await api.saveCatalog(context.cityId, context.placeId, fields, context.place);
@@ -245,5 +207,5 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
     notify('Изменения сохранены');
   }
 
-  return { modal, tripControls, itemControls, routePanel, catalog, action, submit };
+  return { modal, tripControls, itemControls, catalog, action, submit };
 }

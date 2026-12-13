@@ -126,11 +126,15 @@ export const api = {
   deleteNote: (id, itemId, noteId) => request(
     `/trips/${id}/items/${itemId}/notes/${noteId}`, { method: 'DELETE' }
   ),
-  async walkingRoute(id) {
+  async savedRoute(id) {
     try { return await request(`/trips/${id}/route`); }
     catch (error) { if (error.status === 404) return null; throw error; }
   },
-  calculateRoute: (id) => request(`/trips/${id}/route`, { method: 'POST', timeout: 30000 }),
+  calculateRoute: (id, settings) => request(`/trips/${id}/route`, {
+    method: 'POST',
+    body: settings,
+    timeout: 60000
+  }),
   saveCatalog: (cityId, placeId, body, place = false) => request(
     `/admin/cities${cityId ? '/' + cityId : ''}${place ? '/places' + (placeId ? '/' + placeId : '') : ''}`,
     { method: (place ? placeId : cityId) ? 'PATCH' : 'POST', body }

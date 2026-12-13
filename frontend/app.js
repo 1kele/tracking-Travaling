@@ -1,3 +1,4 @@
+import { createRouteMap } from './map.js';
 import { createFeatures } from './features.js';
 import { api, clearSession, hasSession } from './api.js';
 
@@ -58,11 +59,19 @@ import { api, clearSession, hasSession } from './api.js';
   const placeById = (city, id) => city?.places?.find(place => place.id === id);
   const selectedTrip = () => state.trips.find(trip => trip.id === state.selectedTripId);
   const progress = trip => trip.stats.percent;
+  const statusLabel = status => ({
+    planned: 'Запланирована',
+    active: 'В процессе',
+    in_progress: 'В процессе',
+    completed: 'Завершена'
+  })[status];
   const visitDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
   const navItems = [
     ['dashboard', 'grid', 'Обзор'], ['trips', 'suitcase', 'Мои поездки'],
     ['explore', 'globe', 'Исследовать'], ['routes', 'map', 'Маршруты'], ['catalog', 'settings', 'Каталог']
   ];
+
+  const routeMap = createRouteMap({ esc });
 
   const features = createFeatures({ api, state, esc, selectedTrip, cityById,
     loadItinerary, loadWorkspace, render, notify, openModal });
@@ -92,14 +101,27 @@ import { api, clearSession, hasSession } from './api.js';
       <div class="content-wrap"><section class="page-heading"><div><div class="eyebrow">${esc(subtitle)}</div><h1>${esc(title)}</h1></div><div class="heading-right">${right}</div></section>${content}<footer class="footer-note">TRIPLINE <span>© 2026 · Учебный проект · Валиев Булат, Балтин Михаил</span></footer></div></main>
       ${renderModal()}${state.toast?`<div role="status" class="toast ${state.toast.type==='error'?'error':''}">${icon(state.toast.type==='error'?'info':'circleCheck',18)}${esc(state.toast.message)}</div>`:''}
     </div>`;
+    const trip = state.page === 'planner' && !state.routeLoading && !state.routeError ? selectedTrip() : null;
+    routeMap.mount(trip, cityById(trip?.cityId));
   }
+  function photo(record, className = 'place-photo') {
+    let url = '';
+    try {
+      const parsed = new URL(record.image_url);
+      if (['https:', 'http:'].includes(parsed.protocol)) url = parsed.href;
+    } catch {}
+    return `<div class="${className}"><span class="photo-fallback">Фото пока нет</span>
+      ${url ? `<img class="catalog-photo" src="${esc(url)}" alt="${esc(record.name)}" loading="lazy">` : ''}</div>`;
+  }
+
   function cityArtwork(city, type='card') {
+    if (city.image_url) return photo(city, `city-art city-photo ${type === 'large' ? 'city-art-large' : ''}`);
     return `<div class="city-art city-${city.color} ${type==='large'?'city-art-large':''}"><div class="art-halo"></div><div class="art-sun"></div><div class="art-cloud cloud-a"></div><div class="art-cloud cloud-b"></div><div class="art-skyline skyline-back"></div><div class="art-skyline skyline-front"></div><div class="art-water"></div><span class="art-stamp">${esc(city.emoji)}</span></div>`;
   }
   function tripCard(trip, compact=false) {
     const city=cityById(trip.cityId); if(!city)return '';
     const p=progress(trip), complete=trip.stats.visited;
-    return `<article class="trip-card ${compact?'compact':''}"><div class="trip-card-visual">${cityArtwork(city)}<span class="trip-card-city">${icon('pin',13)} ${esc(city.country)}</span></div><div class="trip-card-body"><div class="trip-card-title-row"><div><span class="muted-kicker">${esc(city.name)} ${esc(city.emoji)}</span><h3>${esc(trip.title)}</h3></div><span class="status-pill ${trip.status==='completed'?'done':trip.status==='active'?'active':''}">${trip.status==='completed'?'Завершена':trip.status==='active'?'В процессе':'Запланирована'}</span></div><div class="trip-dates">${icon('calendar',15)} ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)} <span>· ${dayCount(trip.startDate,trip.endDate)} дн.</span></div><div class="progress-top"><span>Прогресс маршрута</span><strong>${p}%</strong></div><div class="progress-track"><span style="width:${p}%"></span></div><div class="trip-card-foot"><div class="mini-avatars">${icon('pin',15)} ${complete} из ${trip.items.length} мест</div><button class="text-button" data-action="open-trip" data-id="${esc(trip.id)}">Открыть маршрут ${icon('arrowRight',16)}</button></div></div></article>`;
+    return `<article class="trip-card ${compact?'compact':''}"><div class="trip-card-visual">${cityArtwork(city)}<span class="trip-card-city">${icon('pin',13)} ${esc(city.country)}</span></div><div class="trip-card-body"><div class="trip-card-title-row"><div><span class="muted-kicker">${esc(city.name)} ${esc(city.emoji)}</span><h3>${esc(trip.title)}</h3></div><span class="status-pill ${trip.status==='completed'?'done':trip.status==='active'?'active':''}">${statusLabel(trip.status)}</span></div><div class="trip-dates">${icon('calendar',15)} ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)} <span>· ${dayCount(trip.startDate,trip.endDate)} дн.</span></div><div class="progress-top"><span>Прогресс маршрута</span><strong>${p}%</strong></div><div class="progress-track"><span style="width:${p}%"></span></div><div class="trip-card-foot"><div class="mini-avatars">${icon('pin',15)} ${complete} из ${trip.items.length} мест</div><button class="text-button" data-action="open-trip" data-id="${esc(trip.id)}">Открыть маршрут ${icon('arrowRight',16)}</button></div></div></article>`;
   }
   function cityCard(city, featured=false) {return `<article class="destination-card ${featured?'featured':''}"><button class="destination-visual" data-action="view-city" data-id="${city.id}" aria-label="Подробнее о городе ${esc(city.name)}">${cityArtwork(city)}</button><div class="destination-body"><div><span class="destination-country">${esc(city.country)} ${esc(city.emoji)}</span><h3>${esc(city.name)}</h3></div><button class="round-arrow" data-action="view-city" data-id="${city.id}" aria-label="Посмотреть ${esc(city.name)}">${icon('arrowRight',18)}</button></div></article>`;}
   function renderDashboard() {
@@ -120,11 +142,33 @@ import { api, clearSession, hasSession } from './api.js';
     const content=`<section class="explore-intro"><div><span class="eyebrow">НАЙДИ СВОЁ МЕСТО</span><h2>У каждого города<br>своя <em>история.</em></h2><p>Исследуй направления, находи интересные места и собирай маршрут под себя.</p></div></section><label class="searchbox">${icon('search',21)}<input type="search" id="city-search" aria-label="Поиск по каталогу" placeholder="Найти город или страну…" value="${esc(state.search)}" autocomplete="off"><span>${cities.length} направлений</span></label><div class="destination-grid explore-grid">${cities.map(c=>cityCard(c)).join('')||'<div class="empty-state wide">Ничего не найдено. Попробуйте изменить запрос.</div>'}</div>`;
     renderShell(content,'Открой новые места','КАТАЛОГ ГОРОДОВ');
   }
-  function renderCity(){
-    const city=cityById(state.selectedCityId); if(!city){state.page='explore';return renderExplore();}
-    const content=`<button class="back-link" data-action="nav" data-page="explore">${icon('arrowLeft',17)} К списку городов</button><div class="city-hero">${cityArtwork(city,'large')}<div class="city-hero-label"><span>${esc(city.country)} ${esc(city.emoji)}</span><h2>${esc(city.name)}</h2></div></div><section class="section-block"><div class="section-head"><div><span class="eyebrow">ОТКРОЙ ГОРОД</span><h2>Что посмотреть</h2></div><button class="btn btn-primary" data-action="new-trip" data-city="${city.id}">${icon('plus',18)} Запланировать поездку</button></div><div class="places-grid">${city.places?.map((place,i)=>`<article class="place-feature"><div class="place-feature-number">${String(i+1).padStart(2,'0')}</div><span class="place-kind">${esc(place.kind)}</span><h3>${esc(place.name)}</h3><p>${esc(place.desc)}</p></article>`).join('') || (city.places ? '<div class="empty-state wide">В каталоге пока нет мест для этого города.</div>' : '<p role="status">Загружаем места…</p>')}</div></section>`;
-    renderShell(content,city.name,'ГОРОД И ДОСТОПРИМЕЧАТЕЛЬНОСТИ');
+  function renderCity() {
+    const city = cityById(state.selectedCityId);
+    if (!city) return renderExplore();
+    const places = city.places?.map(place => `
+      <article class="place-feature">
+        ${photo(place)}
+        <span class="place-kind">${esc(place.kind)}</span>
+        <h3>${esc(place.name)}</h3>
+        <p>${esc(place.description || 'Описание пока не добавлено.')}</p>
+        <p class="place-address">Адрес: ${esc(place.address)}</p>
+      </article>
+    `).join('');
+    const content = `
+      <button class="back-link" data-action="nav" data-page="explore">${icon('arrowLeft', 17)} К списку городов</button>
+      <div class="city-hero">${cityArtwork(city, 'large')}
+        <div class="city-hero-label"><span>${esc(city.country)}</span><h2>${esc(city.name)}</h2></div>
+      </div>
+      ${city.description ? `<p class="city-description">${esc(city.description)}</p>` : ''}
+      <section class="section-block">
+        <div class="section-head"><h2>Что посмотреть</h2>
+          <button class="btn btn-primary" data-action="new-trip" data-city="${city.id}">Запланировать поездку</button>
+        </div>
+        <div class="places-grid">${places || (city.places ? '<p>В каталоге пока нет мест.</p>' : '<p role="status">Загружаем места…</p>')}</div>
+      </section>`;
+    renderShell(content, city.name);
   }
+
   function renderRoutes(){
     const trips=state.trips.filter(t=>t.items.length);const content=`<div class="page-actions"><p class="support-copy">Готовые маршруты и список мест для каждой поездки.</p><button class="btn btn-primary" data-action="new-trip">${icon('plus',18)} Создать маршрут</button></div><div class="route-gallery">${trips.length?trips.map(t=>{const c=cityById(t.cityId);if(!c)return '';return `<article class="route-overview"><div>${cityArtwork(c)}<span class="route-overview-count">${t.items.length} остановок</span></div><section><div class="eyebrow">${esc(c.country)} ${esc(c.emoji)}</div><h3>${esc(t.title)}</h3><p>${t.items.map(i=>placeById(c,i.placeId)?.name).filter(Boolean).slice(0,3).map(esc).join(' → ')}</p><div class="progress-track"><span style="width:${progress(t)}%"></span></div><button class="subtle-link" data-action="open-trip" data-id="${esc(t.id)}">Открыть маршрут ${icon('arrowRight',17)}</button></section></article>`;}).join(''):'<div class="empty-state wide">Маршрутов ещё нет. Добавьте места в свою первую поездку.</div>'}</div>`;
     renderShell(content,'Маршруты','СОБИРАЙ СВОЙ ПУТЬ');
@@ -161,7 +205,7 @@ import { api, clearSession, hasSession } from './api.js';
       const place = placeById(city, item.placeId);
       if (!place) return '';
       const label = item.visited ? 'Изменить посещение' : 'Отметить как посещённое';
-      return `<article class="route-stop ${item.visited ? 'visited' : ''}">
+      return `<article class="route-stop ${item.visited ? 'visited' : ''}" data-item-id="${esc(item.id)}">
         <button class="stop-marker" data-action="visit" data-id="${esc(item.id)}"
                 aria-label="${label}: ${esc(place.name)}" title="${label}">
           ${item.visited ? icon('check', 18) : index + 1}
@@ -172,14 +216,17 @@ import { api, clearSession, hasSession } from './api.js';
                     aria-label="Удалить ${esc(place.name)}">${icon('close', 16)}</button>
           </div>
           ${features.itemControls(item, index, trip.items.length)}
-          <h4>${esc(place.name)}</h4><p>${esc(place.desc)}</p>
+          ${photo(place)}
+          <h4><button type="button" class="stop-name" data-action="focus-stop" data-id="${esc(item.id)}">${esc(place.name)}</button></h4>
+          <p>${esc(place.description || 'Описание пока не добавлено.')}</p>
+          <p class="place-address">Адрес: ${esc(place.address)}</p>
           ${item.visit ? `<p class="visit-detail">Посещено ${visitDate.format(new Date(item.visit.visited_at))}
             ${item.visit.rating === null ? '' : ` · Оценка ${esc(item.visit.rating)}/5`}</p>` : ''}
         </div>
       </article>`;
     }).join('');
-    const content=`<button class="back-link" data-action="nav" data-page="trips">${icon('arrowLeft',17)} Все поездки</button><div class="planner-banner"><div><span>${esc(city.emoji)} ${esc(city.country)} · ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)}</span><h2>${esc(trip.title)}</h2><p>${dayCount(trip.startDate,trip.endDate)} дн. · ${trip.items.length} мест · ${complete} посещено</p></div><div class="planner-banner-actions">${features.tripControls(trip)}<button class="btn btn-lightoutline" data-action="confirm-delete">${icon('trash',16)} Удалить</button></div></div><div class="planner-layout"><div class="planner-left"><section class="panel route-panel"><div class="panel-head"><div><span class="eyebrow">ТВОЙ ПЛАН</span><h3>Маршрут по городу</h3></div><span class="small-count">${trip.items.length} остановок</span></div><div class="route-timeline">${routeItems||'<div class="empty-state small">В маршруте пока нет мест. Добавьте первую остановку ниже.</div>'}</div><div class="add-stop"><div><strong>Добавить остановку</strong><small>Выберите место из каталога</small></div><button class="small-add" data-action="add-place" ${!available.length?'disabled':''}>${icon('plus',17)} Добавить</button></div></section><section class="panel recommendations"><div class="panel-head"><div><span class="eyebrow">ИДЕИ ДЛЯ ВАС</span><h3>Места неподалёку</h3></div></div><div class="rec-list">${available.length?available.slice(0,3).map(p=>`<div class="rec-row"><span class="rec-emoji">${p.kind==='Музей'?'🏛️':p.kind==='Прогулка'?'🌿':'📍'}</span><div><strong>${esc(p.name)}</strong><small>${esc(p.kind)}</small></div><button data-action="quick-add" data-place="${esc(p.id)}" aria-label="Добавить ${esc(p.name)}">${icon('plus',17)}</button></div>`).join(''):'<p class="muted-empty">Все доступные места уже добавлены.</p>'}</div></section></div>
-    <div class="planner-right"><section class="panel progress-panel"><div class="panel-head"><div><span class="eyebrow">ДВИГАЙСЯ ВПЕРЁД</span><h3>Прогресс поездки</h3></div><strong class="large-percent">${progress(trip)}%</strong></div><div class="progress-track big"><span style="width:${progress(trip)}%"></span></div><div class="progress-summary"><span>${icon('circleCheck',17)} ${complete} посещено</span><span>${trip.stats.total-complete} осталось</span></div>${progress(trip)===100&&trip.items.length?'<p class="completion-note">✦ Отлично! Все места из маршрута посещены.</p>':''}</section></div></div>`;
+    const content=`<button class="back-link" data-action="nav" data-page="trips">${icon('arrowLeft',17)} Все поездки</button><div class="planner-banner"><div><span>${esc(city.emoji)} ${esc(city.country)} · ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)}</span><h2>${esc(trip.title)}</h2><p>${statusLabel(trip.status)} · ${dayCount(trip.startDate,trip.endDate)} дн. · ${trip.items.length} мест · ${complete} посещено</p></div><div class="planner-banner-actions">${features.tripControls(trip)}<button class="btn btn-lightoutline" data-action="confirm-delete">${icon('trash',16)} Удалить</button></div></div><div class="planner-layout"><div class="planner-left"><section class="panel route-panel"><div class="panel-head"><div><span class="eyebrow">ТВОЙ ПЛАН</span><h3>Маршрут по городу</h3></div><span class="small-count">${trip.items.length} остановок</span></div><div class="route-timeline">${routeItems||'<div class="empty-state small">В маршруте пока нет мест. Добавьте первую остановку ниже.</div>'}</div><div class="add-stop"><div><strong>Добавить остановку</strong><small>Выберите место из каталога</small></div><button class="small-add" data-action="add-place" ${!available.length?'disabled':''}>${icon('plus',17)} Добавить</button></div></section><section class="panel recommendations"><div class="panel-head"><div><span class="eyebrow">ИДЕИ ДЛЯ ВАС</span><h3>Места неподалёку</h3></div></div><div class="rec-list">${available.length?available.slice(0,3).map(p=>`<div class="rec-row"><span class="rec-emoji">${p.kind==='Музей'?'🏛️':p.kind==='Прогулка'?'🌿':'📍'}</span><div><strong>${esc(p.name)}</strong><small>${esc(p.kind)}</small></div><button data-action="quick-add" data-place="${esc(p.id)}" aria-label="Добавить ${esc(p.name)}">${icon('plus',17)}</button></div>`).join(''):'<p class="muted-empty">Все доступные места уже добавлены.</p>'}</div></section></div>
+    <div class="planner-right">${routeMap.panel(trip, city)}<section class="panel progress-panel"><div class="panel-head"><div><span class="eyebrow">ДВИГАЙСЯ ВПЕРЁД</span><h3>Прогресс поездки</h3></div><strong class="large-percent">${progress(trip)}%</strong></div><div class="progress-track big"><span style="width:${progress(trip)}%"></span></div><div class="progress-summary"><span>${icon('circleCheck',17)} ${complete} посещено</span><span>${trip.stats.total-complete} осталось</span></div>${progress(trip)===100&&trip.items.length?'<p class="completion-note">✦ Отлично! Все места из маршрута посещены.</p>':''}</section></div></div>`;
     renderShell(content,'Мой маршрут','ПЛАНИРОВАНИЕ ПОЕЗДКИ');
   }
 
@@ -263,10 +310,12 @@ import { api, clearSession, hasSession } from './api.js';
 
   function render() {
     if (!hasSession()) {
+      routeMap.mount(null);
       renderAuth();
       return;
     }
     if (!state.ready) {
+      routeMap.mount(null);
       root.innerHTML = `<main class="auth-page"><section class="auth-card panel">
         <h1>${state.bootstrapError ? 'Не удалось загрузить поездки' : 'Загружаем поездки…'}</h1>
         ${state.bootstrapError ? `<p class="form-error" role="alert">${esc(state.bootstrapError)}</p>
@@ -308,7 +357,8 @@ import { api, clearSession, hasSession } from './api.js';
       id: String(place.id),
       name: place.name,
       kind: place.category,
-      desc: place.address, lat: place.lat, lon: place.lon
+      description: place.description, address: place.address,
+      image_url: place.image_url, lat: place.lat, lon: place.lon
     }));
   }
 
@@ -324,7 +374,17 @@ import { api, clearSession, hasSession } from './api.js';
         item.visit = await api.visit(trip.id, item.id);
       }));
     }
-    trip.items = items;
+    trip.items = items.sort((a, b) => a.position - b.position);
+    if (includeVisits) {
+      trip.calculatedRoute = null;
+      try {
+        trip.calculatedRoute = await api.savedRoute(trip.id);
+        trip.routeError = '';
+      } catch (error) {
+        if (error.status === 401) throw error;
+        trip.routeError = error.message;
+      }
+    }
     trip.stats = stats;
   }
 
@@ -506,6 +566,32 @@ import { api, clearSession, hasSession } from './api.js';
     if (isButton) element.disabled = true;
     try {
       const trip = selectedTrip();
+      if (action === 'focus-stop') {
+        routeMap.selectStop(element.dataset.id);
+        return;
+      }
+      if (action === 'calculate-route') {
+        const settings = routeMap.readSettings(trip);
+        const error = routeMap.validation(trip);
+        if (error) throw new Error(error);
+        trip.routeBusy = true;
+        trip.routeError = '';
+        render();
+        try {
+          trip.calculatedRoute = await api.calculateRoute(trip.id, {
+            ...settings,
+            start_item_id: Number(settings.start_item_id),
+            end_item_id: Number(settings.end_item_id)
+          });
+        } catch (error) {
+          trip.routeError = error.message;
+          throw error;
+        } finally {
+          trip.routeBusy = false;
+          render();
+        }
+        return;
+      }
       if (await features.action(action, element)) return;
       switch (action) {
         case 'switch-auth':
@@ -572,7 +658,12 @@ import { api, clearSession, hasSession } from './api.js';
 
   document.addEventListener('click', event => {
     const element = event.target.closest('[data-action]');
-    if (!element || (element.dataset.action === 'modal-backdrop' && element !== event.target)) return;
+    if (!element) {
+      const stop = event.target.closest('.route-stop');
+      if (stop) routeMap.selectStop(stop.dataset.itemId);
+      return;
+    }
+    if (element.dataset.action === 'modal-backdrop' && element !== event.target) return;
     event.preventDefault();
     void handleAction(element.dataset.action, element);
   });
@@ -633,6 +724,10 @@ import { api, clearSession, hasSession } from './api.js';
   });
 
   document.addEventListener('change', async event => {
+    if (event.target.closest('#route-settings')) {
+      if (!working) routeMap.readSettings(selectedTrip());
+      return;
+    }
     if (event.target.id !== 'catalog-city' || working) return;
     state.catalogCity = event.target.value;
     try {
@@ -640,6 +735,10 @@ import { api, clearSession, hasSession } from './api.js';
       render();
     } catch (error) { reportError(error); }
   });
+
+  document.addEventListener('error', event => {
+    if (event.target.matches?.('img.catalog-photo')) event.target.remove();
+  }, true);
 
   document.addEventListener('input', event => {
     if (event.target.id !== 'city-search') return;
