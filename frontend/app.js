@@ -90,6 +90,15 @@ import { api, clearSession, hasSession } from './api.js';
     renderShell(features.catalog(), 'Каталог');
   }
 
+  function photoSources() {
+    return `<details class="photo-sources">
+      <summary>Источники фотографий</summary>
+      <ul>${Object.entries(photos).map(([name, photo]) => `
+        <li><a href="${esc(photo.source)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>
+          — ${esc(photo.credit)}. Преобразовано в WebP.</li>`).join('')}</ul>
+    </details>`;
+  }
+
   function renderShell(content,title,subtitle='',right='') {
     root.innerHTML = `<div class="app-shell">
       <aside class="sidebar ${state.sidebarOpen?'open':''}">
@@ -99,7 +108,7 @@ import { api, clearSession, hasSession } from './api.js';
         <div class="side-bottom"><div class="side-tip"><span class="side-tip-icon">✦</span><strong>Мир ждёт!</strong><p>Каждая поездка начинается с одного маленького плана.</p><button data-action="new-trip">Создать поездку ${icon('arrowRight',15)}</button></div><button class="profile-button" data-action="nav" data-page="profile"><span class="profile-avatar">${icon('compass',19)}</span><span class="profile-meta"><strong>${esc(state.profile.name)}</strong><small>Мой профиль</small></span>${icon('chevronRight',17)}</button></div>
       </aside><div class="mobile-scrim ${state.sidebarOpen?'visible':''}" data-action="close-sidebar"></div>
       <main class="main-area"><header class="topbar"><div class="topbar-start"><button class="icon-button mobile-toggle" aria-label="Открыть меню" data-action="toggle-sidebar">${icon('menu',22)}</button><div class="breadcrumbs">Пространство путешествий <span>/</span> <strong>${esc(title)}</strong></div></div><div class="topbar-actions"><button class="top-avatar" title="Профиль" data-action="nav" data-page="profile">${esc((state.profile.name||'П').slice(0,1).toUpperCase())}</button></div></header>
-      <div class="content-wrap"><section class="page-heading"><div><div class="eyebrow">${esc(subtitle)}</div><h1>${esc(title)}</h1></div><div class="heading-right">${right}</div></section>${content}<footer class="footer-note">TRIPLINE <span>© 2026 · Учебный проект · Валиев Булат, Балтин Михаил</span></footer></div></main>
+      <div class="content-wrap"><section class="page-heading"><div><div class="eyebrow">${esc(subtitle)}</div><h1>${esc(title)}</h1></div><div class="heading-right">${right}</div></section>${content}${photoSources()}<footer class="footer-note">TRIPLINE <span>© 2026 · Учебный проект · Валиев Булат, Балтин Михаил</span></footer></div></main>
       ${renderModal()}${state.toast?`<div role="status" class="toast ${state.toast.type==='error'?'error':''}">${icon(state.toast.type==='error'?'info':'circleCheck',18)}${esc(state.toast.message)}</div>`:''}
     </div>`;
     const trip = state.page === 'planner' && !state.routeLoading && !state.routeError ? selectedTrip() : null;
@@ -117,8 +126,6 @@ import { api, clearSession, hasSession } from './api.js';
     }
     return `<div class="${className}"><span class="photo-fallback">Фото пока нет</span>
       ${url ? `<img class="catalog-photo" src="${esc(url)}" alt="${esc(record.name)}" loading="lazy">` : ''}
-      ${fallback ? `<a class="photo-credit" href="${esc(fallback.source)}" target="_blank" rel="noopener noreferrer"
-        title="${esc(fallback.credit)}">Фото: ${esc(fallback.credit)}</a>` : ''}
     </div>`;
   }
 

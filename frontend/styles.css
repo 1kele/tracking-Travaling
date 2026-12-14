@@ -2757,22 +2757,21 @@ textarea:focus-visible {
   background: transparent;
   z-index: 1;
 }
-.photo-credit {
-  position: absolute;
-  z-index: 2;
-  bottom: 4px;
-  left: 4px;
-  max-width: calc(100% - 8px);
-  padding: 2px 5px;
-  border-radius: 4px;
-  color: white;
-  background: #193b38cc;
-  font-size: 9px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.photo-sources {
+  margin-top: 24px;
+  color: #53635f;
+  font-size: 11px;
 }
-.city-hero .photo-credit {
-  bottom: auto;
-  top: 8px;
+.photo-sources summary {
+  cursor: pointer;
+}
+.photo-sources ul {
+  padding-left: 18px;
+}
+.photo-sources li {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.photo-sources a {
+  color: inherit;
 }
