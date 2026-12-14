@@ -1,3 +1,4 @@
+import { photos } from './assets/photos.js';
 import { createRouteMap } from './map.js';
 import { createFeatures } from './features.js';
 import { api, clearSession, hasSession } from './api.js';
@@ -105,25 +106,45 @@ import { api, clearSession, hasSession } from './api.js';
     routeMap.mount(trip, cityById(trip?.cityId));
   }
   function photo(record, className = 'place-photo') {
+    const fallback = record.image_url ? null : photos[record.name];
+    const imageUrl = record.image_url || fallback?.url;
     let url = '';
-    try {
-      const parsed = new URL(record.image_url);
-      if (['https:', 'http:'].includes(parsed.protocol)) url = parsed.href;
-    } catch {}
+    if (imageUrl) {
+      try {
+        const parsed = new URL(imageUrl, document.baseURI);
+        if (['https:', 'http:'].includes(parsed.protocol)) url = parsed.href;
+      } catch {}
+    }
     return `<div class="${className}"><span class="photo-fallback">Фото пока нет</span>
-      ${url ? `<img class="catalog-photo" src="${esc(url)}" alt="${esc(record.name)}" loading="lazy">` : ''}</div>`;
+      ${url ? `<img class="catalog-photo" src="${esc(url)}" alt="${esc(record.name)}" loading="lazy">` : ''}
+      ${fallback ? `<a class="photo-credit" href="${esc(fallback.source)}" target="_blank" rel="noopener noreferrer"
+        title="${esc(fallback.credit)}">Фото: ${esc(fallback.credit)}</a>` : ''}
+    </div>`;
   }
 
-  function cityArtwork(city, type='card') {
-    if (city.image_url) return photo(city, `city-art city-photo ${type === 'large' ? 'city-art-large' : ''}`);
-    return `<div class="city-art city-${city.color} ${type==='large'?'city-art-large':''}"><div class="art-halo"></div><div class="art-sun"></div><div class="art-cloud cloud-a"></div><div class="art-cloud cloud-b"></div><div class="art-skyline skyline-back"></div><div class="art-skyline skyline-front"></div><div class="art-water"></div><span class="art-stamp">${esc(city.emoji)}</span></div>`;
+  function cityArtwork(city, type = 'card') {
+    return photo(city, `city-art city-photo ${type === 'large' ? 'city-art-large' : ''}`);
   }
+
   function tripCard(trip, compact=false) {
     const city=cityById(trip.cityId); if(!city)return '';
     const p=progress(trip), complete=trip.stats.visited;
     return `<article class="trip-card ${compact?'compact':''}"><div class="trip-card-visual">${cityArtwork(city)}<span class="trip-card-city">${icon('pin',13)} ${esc(city.country)}</span></div><div class="trip-card-body"><div class="trip-card-title-row"><div><span class="muted-kicker">${esc(city.name)} ${esc(city.emoji)}</span><h3>${esc(trip.title)}</h3></div><span class="status-pill ${trip.status==='completed'?'done':trip.status==='active'?'active':''}">${statusLabel(trip.status)}</span></div><div class="trip-dates">${icon('calendar',15)} ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)} <span>· ${dayCount(trip.startDate,trip.endDate)} дн.</span></div><div class="progress-top"><span>Прогресс маршрута</span><strong>${p}%</strong></div><div class="progress-track"><span style="width:${p}%"></span></div><div class="trip-card-foot"><div class="mini-avatars">${icon('pin',15)} ${complete} из ${trip.items.length} мест</div><button class="text-button" data-action="open-trip" data-id="${esc(trip.id)}">Открыть маршрут ${icon('arrowRight',16)}</button></div></div></article>`;
   }
-  function cityCard(city, featured=false) {return `<article class="destination-card ${featured?'featured':''}"><button class="destination-visual" data-action="view-city" data-id="${city.id}" aria-label="Подробнее о городе ${esc(city.name)}">${cityArtwork(city)}</button><div class="destination-body"><div><span class="destination-country">${esc(city.country)} ${esc(city.emoji)}</span><h3>${esc(city.name)}</h3></div><button class="round-arrow" data-action="view-city" data-id="${city.id}" aria-label="Посмотреть ${esc(city.name)}">${icon('arrowRight',18)}</button></div></article>`;}
+  function cityCard(city, featured = false) {
+    return `<article class="destination-card ${featured ? 'featured' : ''}">
+      <div class="destination-visual">
+        ${cityArtwork(city)}
+        <button class="city-photo-open" data-action="view-city" data-id="${city.id}"
+          aria-label="Подробнее о городе ${esc(city.name)}"></button>
+      </div>
+      <div class="destination-body">
+        <div><span class="destination-country">${esc(city.country)}</span><h3>${esc(city.name)}</h3></div>
+        <button class="round-arrow" data-action="view-city" data-id="${city.id}"
+          aria-label="Посмотреть ${esc(city.name)}">${icon('arrowRight', 18)}</button>
+      </div>
+    </article>`;
+  }
   function renderDashboard() {
     const trips=state.trips, active=trips.filter(t=>t.status!=='completed'), placesVisited=trips.reduce((sum, trip)=>sum+trip.stats.visited, 0);
     const content=`<section class="hero"><div class="hero-copy"><span class="hero-overline"><span class="little-star">✳</span> ПУТЕШЕСТВУЙ В СВОЁМ РИТМЕ</span><h2>Коллекционируй<br>не вещи, а <em>моменты.</em></h2><p>Планируй маршрут, отмечай открытия и сохраняй самые яркие воспоминания в одном месте.</p><button class="btn btn-bright" data-action="new-trip">Начать путешествие ${icon('arrowRight',19)}</button></div><div class="hero-illustration" aria-hidden="true"><div class="hero-orbit o1"></div><div class="hero-orbit o2"></div><div class="hero-globe"><div class="globe-line a"></div><div class="globe-line b"></div><span class="hero-plane">✈</span></div><div class="hero-sticker sticker-a">${icon('pin',17)} Весь мир</div><div class="hero-sticker sticker-b">новые<br><b>впечатления ✦</b></div><div class="hero-spark">✳</div></div></section>
