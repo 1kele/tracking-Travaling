@@ -783,9 +783,12 @@ import { api, clearSession, hasSession } from './api.js';
 
   document.addEventListener('input', event => {
     if (event.target.id !== 'city-search') return;
+    const { selectionStart, selectionEnd, selectionDirection } = event.target;
     state.search = event.target.value;
     render();
-    root.querySelector('#city-search')?.focus();
+    const input = root.querySelector('#city-search');
+    input?.focus();
+    input?.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && state.modal && !working) {
