@@ -52,7 +52,7 @@ import { api, clearSession, hasSession } from './api.js';
   const state = {
     profile: null, trips: [], cities: [], ready: false,
     authMode: 'login', authError: '', bootstrapError: '',
-    page: 'dashboard', sidebarOpen: false, modal: null, selectedTripId: null,
+    page: 'obsor', sidebarOpen: false, modal: null, selectedTripId: null,
     selectedCityId: null, search: '', toast: null, filter: 'all', draftCity: null,
     routeLoading: false, routeError: ''
   };
@@ -68,8 +68,8 @@ import { api, clearSession, hasSession } from './api.js';
   })[status];
   const visitDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
   const navItems = [
-    ['dashboard', 'grid', 'Обзор'], ['trips', 'suitcase', 'Мои поездки'],
-    ['explore', 'globe', 'Исследовать'], ['routes', 'map', 'Маршруты'], ['catalog', 'settings', 'Каталог']
+    ['obsor', 'grid', 'Обзор'], ['moiPoesdki', 'suitcase', 'Мои поездки'],
+    ['issledovat', 'globe', 'Исследовать'], ['marshrut', 'map', 'Маршруты'], ['catalog', 'settings', 'Каталог']
   ];
 
   const routeMap = createRouteMap({ esc });
@@ -83,14 +83,14 @@ import { api, clearSession, hasSession } from './api.js';
 
   function renderCatalog() {
     if (state.profile?.is_admin !== true) {
-      state.page = 'dashboard';
-      renderDashboard();
+      state.page = 'obsor';
+      renderObsor();
       return;
     }
-    renderShell(features.catalog(), 'Каталог');
+    renderMenu(features.catalog(), 'Каталог');
   }
 
-  function photoSources() {
+  function istochPhoto() {
     return `<details class="photo-sources">
       <summary>Источники фотографий</summary>
       <ul>${Object.entries(photos).map(([name, photo]) => `
@@ -99,16 +99,25 @@ import { api, clearSession, hasSession } from './api.js';
     </details>`;
   }
 
-  function renderShell(content,title,subtitle='',right='') {
+  function knopNav() {
+    return visibleNavItems().map(([key, ic, label]) => `
+      <button class="nav-knop ${state.page === key ? 'active' : ''}"
+        data-action="nav" data-page="${key}">
+        ${icon(ic, 20)}<span>${label}</span>
+      </button>
+    `).join('');
+  }
+
+  function renderMenu(content,title,subtitle='',right='') {
     root.innerHTML = `<div class="app-shell">
-      <aside class="sidebar ${state.sidebarOpen?'open':''}">
+      <aside class="menu ${state.sidebarOpen?'open':''}">
         <div class="brand"><span class="brand-icon">${icon('plane',25)}</span><span class="brand-word">tripline<span class="brand-dot">.</span><small>YOUR TRAVEL SPACE</small></span></div>
-        <div class="sidebar-caption">РАЗДЕЛЫ</div>
-        <nav class="side-nav" aria-label="Основная навигация">${visibleNavItems().map(([key,ic,label])=>`<button class="nav-link ${state.page===key?'active':''}" data-action="nav" data-page="${key}">${icon(ic,20)}<span>${label}</span></button>`).join('')}</nav>
-        <div class="side-bottom"><div class="side-tip"><span class="side-tip-icon">✦</span><strong>Мир ждёт!</strong><p>Каждая поездка начинается с одного маленького плана.</p><button data-action="new-trip">Создать поездку ${icon('arrowRight',15)}</button></div><button class="profile-button" data-action="nav" data-page="profile"><span class="profile-avatar">${icon('compass',19)}</span><span class="profile-meta"><strong>${esc(state.profile.name)}</strong><small>Мой профиль</small></span>${icon('chevronRight',17)}</button></div>
+        <div class="menu-rasdel">РАЗДЕЛЫ</div>
+        <nav class="side-nav" aria-label="Основная навигация">${knopNav()}</nav>
+        <div class="side-bottom"><div class="side-mirJdet"><span class="side-mirJdet-icon">✦</span><strong>Мир ждёт!</strong><p>Каждая поездка начинается с одного маленького плана.</p><button data-action="new-mirJdet">Создать поездку ${icon('arrowRight',15)}</button></div><button class="profile-button" data-action="nav" data-page="profile"><span class="profile-avatar">${icon('compass',19)}</span><span class="profile-meta"><strong>${esc(state.profile.name)}</strong><small>Мой профиль</small></span>${icon('chevronRight',17)}</button></div>
       </aside><div class="mobile-scrim ${state.sidebarOpen?'visible':''}" data-action="close-sidebar"></div>
-      <main class="main-area"><header class="topbar"><div class="topbar-start"><button class="icon-button mobile-toggle" aria-label="Открыть меню" data-action="toggle-sidebar">${icon('menu',22)}</button><div class="breadcrumbs">Пространство путешествий <span>/</span> <strong>${esc(title)}</strong></div></div><div class="topbar-actions"><button class="top-avatar" title="Профиль" data-action="nav" data-page="profile">${esc((state.profile.name||'П').slice(0,1).toUpperCase())}</button></div></header>
-      <div class="content-wrap"><section class="page-heading"><div><div class="eyebrow">${esc(subtitle)}</div><h1>${esc(title)}</h1></div><div class="heading-right">${right}</div></section>${content}${photoSources()}<footer class="footer-note">TRIPLINE <span>© 2026 · Учебный проект · Валиев Булат, Балтин Михаил</span></footer></div></main>
+      <main class="main-area"><header class="prostTravel"><div class="topbar-start"><button class="icon-button mobile-toggle" aria-label="Открыть меню" data-action="toggle-sidebar">${icon('menu',22)}</button><div class="breadcrumbs">Пространство путешествий <span>/</span> <strong>${esc(title)}</strong></div></div><div class="topbar-actions"><button class="top-avatar" title="Профиль" data-action="nav" data-page="profile">${esc((state.profile.name||'П').slice(0,1).toUpperCase())}</button></div></header>
+      <div class="content-wrap"><section class="good-travel"><div><div class="mycoll">${esc(subtitle)}</div><h1>${esc(title)}</h1></div><div class="heading-right">${right}</div></section>${content}${istochPhoto()}<footer class="footer-note">TRIPLINE <span>© 2026 · Учебный проект · Валиев Булат, Балтин Михаил</span></footer></div></main>
       ${renderModal()}${state.toast?`<div role="status" class="toast ${state.toast.type==='error'?'error':''}">${icon(state.toast.type==='error'?'info':'circleCheck',18)}${esc(state.toast.message)}</div>`:''}
     </div>`;
     const trip = state.page === 'planner' && !state.routeLoading && !state.routeError ? selectedTrip() : null;
@@ -136,45 +145,49 @@ import { api, clearSession, hasSession } from './api.js';
   function tripCard(trip, compact=false) {
     const city=cityById(trip.cityId); if(!city)return '';
     const p=progress(trip), complete=trip.stats.visited;
-    return `<article class="trip-card ${compact?'compact':''}"><div class="trip-card-visual">${cityArtwork(city)}<span class="trip-card-city">${icon('pin',13)} ${esc(city.country)}</span></div><div class="trip-card-body"><div class="trip-card-title-row"><div><span class="muted-kicker">${esc(city.name)} ${esc(city.emoji)}</span><h3>${esc(trip.title)}</h3></div><span class="status-pill ${trip.status==='completed'?'done':trip.status==='active'?'active':''}">${statusLabel(trip.status)}</span></div><div class="trip-dates">${icon('calendar',15)} ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)} <span>· ${dayCount(trip.startDate,trip.endDate)} дн.</span></div><div class="progress-top"><span>Прогресс маршрута</span><strong>${p}%</strong></div><div class="progress-track"><span style="width:${p}%"></span></div><div class="trip-card-foot"><div class="mini-avatars">${icon('pin',15)} ${complete} из ${trip.items.length} мест</div><button class="text-button" data-action="open-trip" data-id="${esc(trip.id)}">Открыть маршрут ${icon('arrowRight',16)}</button></div></div></article>`;
+    return `<article class="trip-card ${compact?'compact':''}"><div class="trip-card-visual">${cityArtwork(city)}<span class="trip-card-city">${icon('pin',13)} ${esc(city.country)}</span></div><div class="trip-card-body"><div class="trip-card-title-row"><div><span class="muted-kicker">${esc(city.name)} ${esc(city.emoji)}</span><h3>${esc(trip.title)}</h3></div><span class="status-pill ${trip.status==='completed'?'done':trip.status==='active'?'active':''}">${statusLabel(trip.status)}</span></div><div class="trip-dates">${icon('calendar',15)} ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)} <span>· ${dayCount(trip.startDate,trip.endDate)} дн.</span></div><div class="progress-top"><span>Прогресс маршрута</span><strong>${p}%</strong></div><div class="progress-track"><span style="width:${p}%"></span></div><div class="trip-card-vmeste"><div class="mini-avatars">${icon('pin',15)} ${complete} из ${trip.items.length} мест</div><button class="text-button" data-action="open-trip" data-id="${esc(trip.id)}">Открыть маршрут ${icon('arrowRight',16)}</button></div></div></article>`;
   }
   function cityCard(city, featured = false) {
-    return `<article class="destination-card ${featured ? 'featured' : ''}">
-      <div class="destination-visual">
+    return `<article class="city-card ${featured ? 'featured' : ''}">
+      <div class="city-visual">
         ${cityArtwork(city)}
         <button class="city-photo-open" data-action="view-city" data-id="${city.id}"
           aria-label="Подробнее о городе ${esc(city.name)}"></button>
       </div>
-      <div class="destination-body">
-        <div><span class="destination-country">${esc(city.country)}</span><h3>${esc(city.name)}</h3></div>
-        <button class="round-arrow" data-action="view-city" data-id="${city.id}"
+      <div class="city-body">
+        <div><span class="city-country">${esc(city.country)}</span><h3>${esc(city.name)}</h3></div>
+        <button class="strelka" data-action="view-city" data-id="${city.id}"
           aria-label="Посмотреть ${esc(city.name)}">${icon('arrowRight', 18)}</button>
       </div>
     </article>`;
   }
-  function renderDashboard() {
-    const trips=state.trips, active=trips.filter(t=>t.status!=='completed'), placesVisited=trips.reduce((sum, trip)=>sum+trip.stats.visited, 0);
-    const content=`<section class="hero"><div class="hero-copy"><span class="hero-overline"><span class="little-star">✳</span> ПУТЕШЕСТВУЙ В СВОЁМ РИТМЕ</span><h2>Коллекционируй<br>не вещи, а <em>моменты.</em></h2><p>Планируй маршрут, отмечай открытия и сохраняй самые яркие воспоминания в одном месте.</p><button class="btn btn-bright" data-action="new-trip">Начать путешествие ${icon('arrowRight',19)}</button></div><div class="hero-illustration" aria-hidden="true"><div class="hero-orbit o1"></div><div class="hero-orbit o2"></div><div class="hero-globe"><div class="globe-line a"></div><div class="globe-line b"></div><span class="hero-plane">✈</span></div><div class="hero-sticker sticker-a">${icon('pin',17)} Весь мир</div><div class="hero-sticker sticker-b">новые<br><b>впечатления ✦</b></div><div class="hero-spark">✳</div></div></section>
-      <section class="stats-grid"><div class="stat-card"><span class="stat-symbol lavender">${icon('suitcase',24)}</span><div><span>Всего поездок</span><strong>${trips.length.toString().padStart(2,'0')}</strong></div><span class="stat-trend">Все приключения</span></div><div class="stat-card"><span class="stat-symbol peach">${icon('map',24)}</span><div><span>В планах</span><strong>${active.length.toString().padStart(2,'0')}</strong></div><span class="stat-trend">Будущие открытия</span></div><div class="stat-card"><span class="stat-symbol mint">${icon('pin',24)}</span><div><span>Посещено мест</span><strong>${placesVisited.toString().padStart(2,'0')}</strong></div><span class="stat-trend">Личные впечатления</span></div></section>
-      <section class="section-block"><div class="section-head"><div><span class="eyebrow">МОЯ КОЛЛЕКЦИЯ</span><h2>Ближайшие путешествия</h2></div><button class="subtle-link" data-action="nav" data-page="trips">Все поездки ${icon('arrowRight',17)}</button></div><div class="trip-grid">${trips.length?trips.slice(0,2).map(t=>tripCard(t,true)).join(''):'<div class="empty-state">Пока нет поездок. Добавьте первую!</div>'}<button class="add-trip-card" data-action="new-trip"><span>${icon('plus',29)}</span><strong>Новая поездка</strong><small>Начнём с выбора города?</small></button></div></section>
-      <section class="section-block"><div class="section-head"><div><span class="eyebrow">ВДОХНОВЕНИЕ</span><h2>Куда отправимся дальше?</h2></div><button class="subtle-link" data-action="nav" data-page="explore">Все направления ${icon('arrowRight',17)}</button></div><div class="destination-grid">${state.cities.slice(0,4).map(c=>cityCard(c)).join('')}</div></section>`;
-    renderShell(content,'Хорошего путешествия!','ВАШ ЛИЧНЫЙ МИР ОТКРЫТИЙ');
+  function renderObsor() {
+    const trips = state.trips;
+    const active = trips.filter(trip => trip.status !== 'completed');
+    const poesdk = trips.length;
+    const plan = active.length;
+    const thirdPlacesVisited = trips.reduce((sum, trip) => sum + trip.stats.visited, 0);
+    const content=`<section class="banner"><div class="banner-levo"><span class="banner-ritm"><span class="little-star">✳</span> ПУТЕШЕСТВУЙ В СВОЁМ РИТМЕ</span><h2>Коллекционируй<br>не вещи, а <em>моменты.</em></h2><p>Планируй маршрут, отмечай открытия и сохраняй самые яркие воспоминания в одном месте.</p><button class="btn btn-bright" data-action="new-mirJdet">Начать путешествие ${icon('arrowRight',19)}</button></div><div class="banner-right" aria-hidden="true"><div class="banner-orbit o1"></div><div class="banner-orbit o2"></div><div class="banner-kryg"><div class="globe-line a"></div><div class="globe-line b"></div><span class="banner-plane">✈</span></div><div class="banner-sticker sticker-a">${icon('pin',17)} Весь мир</div><div class="banner-sticker sticker-b">новые<br><b>впечатления ✦</b></div><div class="banner-star">✳</div></div></section>
+      <section class="stats-grid"><div class="stat-card"><span class="stat-case lavender">${icon('suitcase',24)}</span><div><span>Всего поездок</span><strong>${poesdk.toString().padStart(2,'0')}</strong></div><span class="stats-prikl">Все приключения</span></div><div class="stat-card"><span class="stat-case peach">${icon('map',24)}</span><div><span>В планах</span><strong>${plan.toString().padStart(2,'0')}</strong></div><span class="stats-prikl">Будущие открытия</span></div><div class="stat-card"><span class="stat-case mint">${icon('pin',24)}</span><div><span>Посещено мест</span><strong>${thirdPlacesVisited.toString().padStart(2,'0')}</strong></div><span class="stats-prikl">Личные впечатления</span></div></section>
+      <section class="blijpyt"><div class="blijpyt-head"><div><span class="mycoll">МОЯ КОЛЛЕКЦИЯ</span><h2>Ближайшие путешествия</h2></div><button class="vsePoesd-knop-link" data-action="nav" data-page="moiPoesdki">Все поездки ${icon('arrowRight',17)}</button></div><div class="trip-grid">${trips.length?trips.slice(0,2).map(t=>tripCard(t,true)).join(''):'<div class="empty-state">Пока нет поездок. Добавьте первую!</div>'}<button class="add-trip-card" data-action="new-mirJdet"><span>${icon('plus',29)}</span><strong>Новая поездка</strong><small>Начнём с выбора города?</small></button></div></section>
+      <section class="blijpyt"><div class="blijpyt-head"><div><span class="mycoll">ВДОХНОВЕНИЕ</span><h2>Куда отправимся дальше?</h2></div><button class="vse-napr" data-action="nav" data-page="issledovat">Все направления ${icon('arrowRight',17)}</button></div><div class="city-grid">${state.cities.slice(0,4).map(c=>cityCard(c)).join('')}</div></section>`;
+    renderMenu(content,'Хорошего путешествия!','ВАШ ЛИЧНЫЙ МИР ОТКРЫТИЙ');
   }
   function renderTrips() {
     const all=state.trips, visible=all.filter(t=>state.filter==='all'||t.status===state.filter);
-    const content=`<div class="page-actions"><p class="support-copy">Все ваши маршруты, планы и воспоминания в одном месте.</p><button class="btn btn-primary" data-action="new-trip">${icon('plus',18)} Новая поездка</button></div><div class="filter-tabs" role="group" aria-label="Фильтр поездок">${[['all','Все поездки'],['planned','Запланированные'],['active','В процессе'],['completed','Завершённые']].map(([key,label])=>`<button data-action="filter" data-filter="${key}" class="${state.filter===key?'selected':''}">${label}</button>`).join('')}</div><div class="trip-grid trips-page-grid">${visible.length?visible.map(t=>tripCard(t)).join(''):`<div class="empty-state wide">${icon('suitcase',38)}<h3>Здесь пока пусто</h3><p>Создайте поездку или выберите другую категорию.</p><button class="btn btn-primary" data-action="new-trip">Создать поездку</button></div>`}</div>`;
-    renderShell(content,'Мои поездки','МОИ ПЛАНЫ И ВОСПОМИНАНИЯ');
+    const content=`<div class="page-actions"><p class="support-copy">Все ваши маршруты, планы и воспоминания в одном месте.</p><button class="btn btn-primary" data-action="new-mirJdet">${icon('plus',18)} Новая поездка</button></div><div class="filter-tabs" role="group" aria-label="Фильтр поездок">${[['all','Все поездки'],['planned','Запланированные'],['active','В процессе'],['completed','Завершённые']].map(([key,label])=>`<button data-action="filter" data-filter="${key}" class="${state.filter===key?'selected':''}">${label}</button>`).join('')}</div><div class="trip-grid trips-page-grid">${visible.length?visible.map(t=>tripCard(t)).join(''):`<div class="empty-state wide">${icon('suitcase',38)}<h3>Здесь пока пусто</h3><p>Создайте поездку или выберите другую категорию.</p><button class="btn btn-primary" data-action="new-mirJdet">Создать поездку</button></div>`}</div>`;
+    renderMenu(content,'Мои поездки','МОИ ПЛАНЫ И ВОСПОМИНАНИЯ');
   }
   function renderExplore(){
     const cities=state.cities.filter(c=>`${c.name} ${c.country}`.toLowerCase().includes(state.search.toLowerCase()));
-    const content=`<section class="explore-intro"><div><span class="eyebrow">НАЙДИ СВОЁ МЕСТО</span><h2>У каждого города<br>своя <em>история.</em></h2><p>Исследуй направления, находи интересные места и собирай маршрут под себя.</p></div></section><label class="searchbox">${icon('search',21)}<input type="search" id="city-search" aria-label="Поиск по каталогу" placeholder="Найти город или страну…" value="${esc(state.search)}" autocomplete="off"><span>${cities.length} направлений</span></label><div class="destination-grid explore-grid">${cities.map(c=>cityCard(c)).join('')||'<div class="empty-state wide">Ничего не найдено. Попробуйте изменить запрос.</div>'}</div>`;
-    renderShell(content,'Открой новые места','КАТАЛОГ ГОРОДОВ');
+    const content=`<section class="explore-intro"><div><span class="mycoll">НАЙДИ СВОЁ МЕСТО</span><h2>У каждого города<br>своя <em>история.</em></h2><p>Исследуй направления, находи интересные места и собирай маршрут под себя.</p></div></section><label class="searchbox">${icon('search',21)}<input type="search" id="city-search" aria-label="Поиск по каталогу" placeholder="Найти город или страну…" value="${esc(state.search)}" autocomplete="off"><span>${cities.length} направлений</span></label><div class="city-grid explore-grid">${cities.map(c=>cityCard(c)).join('')||'<div class="empty-state wide">Ничего не найдено. Попробуйте изменить запрос.</div>'}</div>`;
+    renderMenu(content,'Открой новые места','КАТАЛОГ ГОРОДОВ');
   }
   function renderCity() {
     const city = cityById(state.selectedCityId);
     if (!city) return renderExplore();
     const places = city.places?.map(place => `
-      <article class="place-feature">
+      <article class="place-card">
         ${photo(place)}
         <span class="place-kind">${esc(place.kind)}</span>
         <h3>${esc(place.name)}</h3>
@@ -183,28 +196,28 @@ import { api, clearSession, hasSession } from './api.js';
       </article>
     `).join('');
     const content = `
-      <button class="back-link" data-action="nav" data-page="explore">${icon('arrowLeft', 17)} К списку городов</button>
-      <div class="city-hero">${cityArtwork(city, 'large')}
-        <div class="city-hero-label"><span>${esc(city.country)}</span><h2>${esc(city.name)}</h2></div>
+      <button class="back-link" data-action="nav" data-page="issledovat">${icon('arrowLeft', 17)} К списку городов</button>
+      <div class="city-banner">${cityArtwork(city, 'large')}
+        <div class="city-banner-label"><span>${esc(city.country)}</span><h2>${esc(city.name)}</h2></div>
       </div>
       ${city.description ? `<p class="city-description">${esc(city.description)}</p>` : ''}
-      <section class="section-block">
-        <div class="section-head"><h2>Что посмотреть</h2>
-          <button class="btn btn-primary" data-action="new-trip" data-city="${city.id}">Запланировать поездку</button>
+      <section class="blijpyt">
+        <div class="blijpyt-head"><h2>Что посмотреть</h2>
+          <button class="btn btn-primary" data-action="new-mirJdet" data-city="${city.id}">Запланировать поездку</button>
         </div>
         <div class="places-grid">${places || (city.places ? '<p>В каталоге пока нет мест.</p>' : '<p role="status">Загружаем места…</p>')}</div>
       </section>`;
-    renderShell(content, city.name);
+    renderMenu(content, city.name);
   }
 
   function renderRoutes(){
-    const trips=state.trips.filter(t=>t.items.length);const content=`<div class="page-actions"><p class="support-copy">Готовые маршруты и список мест для каждой поездки.</p><button class="btn btn-primary" data-action="new-trip">${icon('plus',18)} Создать маршрут</button></div><div class="route-gallery">${trips.length?trips.map(t=>{const c=cityById(t.cityId);if(!c)return '';return `<article class="route-overview"><div>${cityArtwork(c)}<span class="route-overview-count">${t.items.length} остановок</span></div><section><div class="eyebrow">${esc(c.country)} ${esc(c.emoji)}</div><h3>${esc(t.title)}</h3><p>${t.items.map(i=>placeById(c,i.placeId)?.name).filter(Boolean).slice(0,3).map(esc).join(' → ')}</p><div class="progress-track"><span style="width:${progress(t)}%"></span></div><button class="subtle-link" data-action="open-trip" data-id="${esc(t.id)}">Открыть маршрут ${icon('arrowRight',17)}</button></section></article>`;}).join(''):'<div class="empty-state wide">Маршрутов ещё нет. Добавьте места в свою первую поездку.</div>'}</div>`;
-    renderShell(content,'Маршруты','СОБИРАЙ СВОЙ ПУТЬ');
+    const trips=state.trips.filter(t=>t.items.length);const content=`<div class="page-actions"><p class="support-copy">Готовые маршруты и список мест для каждой поездки.</p><button class="btn btn-primary" data-action="new-mirJdet">${icon('plus',18)} Создать маршрут</button></div><div class="route-grid">${trips.length?trips.map(t=>{const c=cityById(t.cityId);if(!c)return '';return `<article class="route-card"><div>${cityArtwork(c)}<span class="route-card-count">${t.items.length} остановок</span></div><section><div class="mycoll">${esc(c.country)} ${esc(c.emoji)}</div><h3>${esc(t.title)}</h3><p>${t.items.map(i=>placeById(c,i.placeId)?.name).filter(Boolean).slice(0,3).map(esc).join(' → ')}</p><div class="progress-track"><span style="width:${progress(t)}%"></span></div><button class="vsePoesd-knop-link" data-action="open-trip" data-id="${esc(t.id)}">Открыть маршрут ${icon('arrowRight',17)}</button></section></article>`;}).join(''):'<div class="empty-state wide">Маршрутов ещё нет. Добавьте места в свою первую поездку.</div>'}</div>`;
+    renderMenu(content,'Маршруты','СОБИРАЙ СВОЙ ПУТЬ');
   }
   function renderProfile() {
     const { name, email } = state.profile;
-    renderShell(`<div class="profile-layout">
-      <div class="profile-hero">
+    renderMenu(`<div class="profile-layout">
+      <div class="profile-banner">
         <span class="profile-avatar giant">${esc(name.slice(0, 1).toUpperCase())}</span>
         <div><h2>${esc(name)}</h2><p>${esc(email)}</p></div>
       </div>
@@ -217,17 +230,17 @@ import { api, clearSession, hasSession } from './api.js';
   }
   function renderPlanner(){
     if (state.routeLoading) {
-      renderShell('<p role="status">Загружаем маршрут…</p>', 'Мой маршрут');
+      renderMenu('<p role="status">Загружаем маршрут…</p>', 'Мой маршрут');
       return;
     }
     if (state.routeError) {
-      renderShell(`<p class="form-error" role="alert">${esc(state.routeError)}</p>
+      renderMenu(`<p class="form-error" role="alert">${esc(state.routeError)}</p>
         <button class="btn btn-outline" data-action="retry-trip">Повторить</button>
-        <button class="text-button" data-action="nav" data-page="trips">К поездкам</button>`, 'Мой маршрут');
+        <button class="text-button" data-action="nav" data-page="moiPoesdki">К поездкам</button>`, 'Мой маршрут');
       return;
     }
-    const trip=selectedTrip();if(!trip){state.page='trips';return renderTrips();}
-    const city=cityById(trip.cityId);if(!city){state.page='trips';return renderTrips();}
+    const trip=selectedTrip();if(!trip){state.page='moiPoesdki';return renderTrips();}
+    const city=cityById(trip.cityId);if(!city){state.page='moiPoesdki';return renderTrips();}
     const available=city.places.filter(p=>!trip.items.some(i=>i.placeId===p.id)); const complete=trip.stats.visited;
     const routeItems = trip.items.map((item, index) => {
       const place = placeById(city, item.placeId);
@@ -253,9 +266,9 @@ import { api, clearSession, hasSession } from './api.js';
         </div>
       </article>`;
     }).join('');
-    const content=`<button class="back-link" data-action="nav" data-page="trips">${icon('arrowLeft',17)} Все поездки</button><div class="planner-banner"><div><span>${esc(city.emoji)} ${esc(city.country)} · ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)}</span><h2>${esc(trip.title)}</h2><p>${statusLabel(trip.status)} · ${dayCount(trip.startDate,trip.endDate)} дн. · ${trip.items.length} мест · ${complete} посещено</p></div><div class="planner-banner-actions">${features.tripControls(trip)}<button class="btn btn-lightoutline" data-action="confirm-delete">${icon('trash',16)} Удалить</button></div></div><div class="planner-layout"><div class="planner-left"><section class="panel route-panel"><div class="panel-head"><div><span class="eyebrow">ТВОЙ ПЛАН</span><h3>Маршрут по городу</h3></div><span class="small-count">${trip.items.length} остановок</span></div><div class="route-timeline">${routeItems||'<div class="empty-state small">В маршруте пока нет мест. Добавьте первую остановку ниже.</div>'}</div><div class="add-stop"><div><strong>Добавить остановку</strong><small>Выберите место из каталога</small></div><button class="small-add" data-action="add-place" ${!available.length?'disabled':''}>${icon('plus',17)} Добавить</button></div></section><section class="panel recommendations"><div class="panel-head"><div><span class="eyebrow">ИДЕИ ДЛЯ ВАС</span><h3>Места неподалёку</h3></div></div><div class="rec-list">${available.length?available.slice(0,3).map(p=>`<div class="rec-row"><span class="rec-emoji">${p.kind==='Музей'?'🏛️':p.kind==='Прогулка'?'🌿':'📍'}</span><div><strong>${esc(p.name)}</strong><small>${esc(p.kind)}</small></div><button data-action="quick-add" data-place="${esc(p.id)}" aria-label="Добавить ${esc(p.name)}">${icon('plus',17)}</button></div>`).join(''):'<p class="muted-empty">Все доступные места уже добавлены.</p>'}</div></section></div>
-    <div class="planner-right">${routeMap.panel(trip, city)}<section class="panel progress-panel"><div class="panel-head"><div><span class="eyebrow">ДВИГАЙСЯ ВПЕРЁД</span><h3>Прогресс поездки</h3></div><strong class="large-percent">${progress(trip)}%</strong></div><div class="progress-track big"><span style="width:${progress(trip)}%"></span></div><div class="progress-summary"><span>${icon('circleCheck',17)} ${complete} посещено</span><span>${trip.stats.total-complete} осталось</span></div>${progress(trip)===100&&trip.items.length?'<p class="completion-note">✦ Отлично! Все места из маршрута посещены.</p>':''}</section></div></div>`;
-    renderShell(content,'Мой маршрут','ПЛАНИРОВАНИЕ ПОЕЗДКИ');
+    const content=`<button class="back-link" data-action="nav" data-page="moiPoesdki">${icon('arrowLeft',17)} Все поездки</button><div class="planner-banner"><div><span>${esc(city.emoji)} ${esc(city.country)} · ${displayDate(trip.startDate)} – ${displayDate(trip.endDate)}</span><h2>${esc(trip.title)}</h2><p>${statusLabel(trip.status)} · ${dayCount(trip.startDate,trip.endDate)} дн. · ${trip.items.length} мест · ${complete} посещено</p></div><div class="planner-banner-actions">${features.tripControls(trip)}<button class="btn btn-lightoutline" data-action="confirm-delete">${icon('trash',16)} Удалить</button></div></div><div class="planner-layout"><div class="planner-left"><section class="panel route-panel"><div class="panel-head"><div><span class="mycoll">ТВОЙ ПЛАН</span><h3>Маршрут по городу</h3></div><span class="small-count">${trip.items.length} остановок</span></div><div class="route-timeline">${routeItems||'<div class="empty-state small">В маршруте пока нет мест. Добавьте первую остановку ниже.</div>'}</div><div class="add-stop"><div><strong>Добавить остановку</strong><small>Выберите место из каталога</small></div><button class="small-add" data-action="add-place" ${!available.length?'disabled':''}>${icon('plus',17)} Добавить</button></div></section><section class="panel recommendations"><div class="panel-head"><div><span class="mycoll">ИДЕИ ДЛЯ ВАС</span><h3>Места неподалёку</h3></div></div><div class="rec-list">${available.length?available.slice(0,3).map(p=>`<div class="rec-row"><span class="rec-emoji">${p.kind==='Музей'?'🏛️':p.kind==='Прогулка'?'🌿':'📍'}</span><div><strong>${esc(p.name)}</strong><small>${esc(p.kind)}</small></div><button data-action="quick-add" data-place="${esc(p.id)}" aria-label="Добавить ${esc(p.name)}">${icon('plus',17)}</button></div>`).join(''):'<p class="muted-empty">Все доступные места уже добавлены.</p>'}</div></section></div>
+    <div class="planner-right">${routeMap.panel(trip, city)}<section class="panel progress-panel"><div class="panel-head"><div><span class="mycoll">ДВИГАЙСЯ ВПЕРЁД</span><h3>Прогресс поездки</h3></div><strong class="large-percent">${progress(trip)}%</strong></div><div class="progress-track big"><span style="width:${progress(trip)}%"></span></div><div class="progress-summary"><span>${icon('circleCheck',17)} ${complete} посещено</span><span>${trip.stats.total-complete} осталось</span></div>${progress(trip)===100&&trip.items.length?'<p class="completion-note">✦ Отлично! Все места из маршрута посещены.</p>':''}</section></div></div>`;
+    renderMenu(content,'Мой маршрут','ПЛАНИРОВАНИЕ ПОЕЗДКИ');
   }
 
   function renderModal() {
@@ -270,7 +283,7 @@ import { api, clearSession, hasSession } from './api.js';
     const extraModal = features.modal();
     if (extraModal) {
       [title, content] = extraModal;
-    } else if (state.modal === 'new-trip') {
+    } else if (state.modal === 'new-mirJdet') {
       title = 'Новая поездка';
       const cities = state.cities.map(city =>
         `<option value="${city.id}" ${city.id === state.draftCity ? 'selected' : ''}>${esc(city.name)}, ${esc(city.country)}</option>`
@@ -353,8 +366,8 @@ import { api, clearSession, hasSession } from './api.js';
       return;
     }
     const views = {
-      dashboard: renderDashboard, trips: renderTrips, explore: renderExplore,
-      catalog: renderCatalog, city: renderCity, planner: renderPlanner, routes: renderRoutes, profile: renderProfile
+      obsor: renderObsor, moiPoesdki: renderTrips, issledovat: renderExplore,
+      catalog: renderCatalog, city: renderCity, planner: renderPlanner, marshrut: renderRoutes, profile: renderProfile
     };
     views[state.page]();
   }
@@ -459,7 +472,7 @@ import { api, clearSession, hasSession } from './api.js';
     const [section, id] = route.split('/');
     state.modal = null;
     state.sidebarOpen = false;
-    if (section === 'trips' && /^\d+$/.test(id || '')) {
+    if (section === 'moiPoesdki' && /^\d+$/.test(id || '')) {
       await openTrip(id, route);
       return;
     } else if (section === 'cities' && id && cityById(id)) {
@@ -478,7 +491,7 @@ import { api, clearSession, hasSession } from './api.js';
       }
       if (window.location.hash.slice(1) !== route) return;
     } else {
-      state.page = section === 'profile' || visibleNavItems().some(([name]) => name === section) ? section : 'dashboard';
+      state.page = section === 'profile' || visibleNavItems().some(([name]) => name === section) ? section : 'obsor';
     }
     if (state.page === 'catalog') {
       const city = cityById(state.catalogCity) || state.cities[0];
@@ -635,18 +648,18 @@ import { api, clearSession, hasSession } from './api.js';
         case 'retry': await loadWorkspace(); break;
         case 'retry-trip': await applyLocation(); break;
         case 'nav': await navigate(element.dataset.page); break;
-        case 'open-trip': await navigate(`trips/${element.dataset.id}`); break;
+        case 'open-trip': await navigate(`moiPoesdki/${element.dataset.id}`); break;
         case 'view-city': await navigate(`cities/${element.dataset.id}`); break;
         case 'toggle-sidebar': state.sidebarOpen = !state.sidebarOpen; render(); break;
         case 'close-sidebar': state.sidebarOpen = false; render(); break;
         case 'filter': state.filter = element.dataset.filter; render(); break;
-        case 'new-trip':
+        case 'new-mirJdet':
           if (!state.cities.length) {
             notify('В каталоге пока нет городов.', 'error');
             break;
           }
           state.draftCity = element.dataset.city || state.cities[0].id;
-          openModal('new-trip');
+          openModal('new-mirJdet');
           break;
         case 'add-place': openModal('add-place'); break;
         case 'confirm-delete': openModal('delete'); break;
@@ -671,7 +684,7 @@ import { api, clearSession, hasSession } from './api.js';
         case 'delete-trip':
           await api.deleteTrip(trip.id);
           state.trips = state.trips.filter(item => item.id !== trip.id);
-          await navigate('trips');
+          await navigate('moiPoesdki');
           notify('Поездка удалена');
           break;
         case 'export': exportTrips(); break;
@@ -737,7 +750,7 @@ import { api, clearSession, hasSession } from './api.js';
         await loadPlaces(cityById(cityId));
         const trip = await api.createTrip({ cityId, startDate, endDate, title: title.trim() });
         state.trips.push(trip);
-        await navigate(`trips/${trip.id}`);
+        await navigate(`moiPoesdki/${trip.id}`);
         notify('Поездка создана');
       }
     } catch (error) {
@@ -770,9 +783,12 @@ import { api, clearSession, hasSession } from './api.js';
 
   document.addEventListener('input', event => {
     if (event.target.id !== 'city-search') return;
+    const { selectionStart, selectionEnd, selectionDirection } = event.target;
     state.search = event.target.value;
     render();
-    root.querySelector('#city-search')?.focus();
+    const input = root.querySelector('#city-search');
+    input?.focus();
+    input?.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && state.modal && !working) {
