@@ -433,7 +433,7 @@ import { api, clearSession, hasSession } from './api.js';
           </div>
         </div>
       </section>
-      <section class="stats-grid">
+      <section class="stat-grid">
         <div class="stat-card">
           <span class="stat-case lavender">${icon('suitcase', 24)}</span>
           <div>
@@ -529,7 +529,7 @@ import { api, clearSession, hasSession } from './api.js';
     )
     .join('')}
       </div>
-      <div class="trip-grid trips-page-grid">
+      <div class="trip-grid trip-page-grid">
         ${
     visible.length
       ? visible.map((t) => tripCard(t)).join('')
@@ -620,7 +620,7 @@ import { api, clearSession, hasSession } from './api.js';
             Запланировать поездку
           </button>
         </div>
-        <div class="places-grid">
+        <div class="place-grid">
           ${places || (city.places ? '<p>В каталоге пока нет мест.</p>' : '<p role="status">Загружаем места…</p>')}
         </div>
       </section>
@@ -1267,7 +1267,7 @@ import { api, clearSession, hasSession } from './api.js';
       } catch (error) {
         if (window.location.hash.slice(1) === route) {
           notify(error.message, 'error');
-          const status = root.querySelector('.places-grid [role="status"]');
+          const status = root.querySelector('.place-grid [role="status"]');
           if (status)
             status.textContent = 'Места не удалось загрузить. Откройте город снова.';
         }

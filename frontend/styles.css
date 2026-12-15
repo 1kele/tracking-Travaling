@@ -605,7 +605,7 @@ textarea:focus-visible {
   color: #d7f1b8;
   font-size: 45px;
 }
-.stats-grid {
+.stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 17px;
@@ -1144,10 +1144,10 @@ textarea:focus-visible {
   color: #fff;
   border-color: #244d43;
 }
-.trips-page-grid {
+.trip-page-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.trips-page-grid .trip-card-visual {
+.trip-page-grid .trip-card-visual {
   height: 183px;
 }
 .empty-state {
@@ -1315,7 +1315,7 @@ textarea:focus-visible {
   color: #f2f2e9;
   margin: 0;
 }
-.places-grid {
+.place-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
@@ -2192,7 +2192,7 @@ textarea:focus-visible {
   .city-visual {
     height: 156px;
   }
-  .stats-grid {
+  .stat-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .explore-grid {
@@ -2263,7 +2263,7 @@ textarea:focus-visible {
   .banner-star {
     right: 20px;
   }
-  .stats-grid {
+  .stat-grid {
     gap: 8px;
     margin: 13px 0 27px;
   }
@@ -2406,7 +2406,7 @@ textarea:focus-visible {
   .city-banner-label p {
     font-size: 11px;
   }
-  .places-grid {
+  .place-grid {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
@@ -2478,7 +2478,7 @@ textarea:focus-visible {
   .explore-grid .city-visual {
     height: 170px;
   }
-  .places-grid {
+  .place-grid {
     grid-template-columns: 1fr;
   }
   .place-card p {
