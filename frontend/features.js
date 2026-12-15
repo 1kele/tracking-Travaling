@@ -1,103 +1,280 @@
-export function createFeatures({ api, state, esc, selectedTrip, cityById, loadItinerary, loadWorkspace, render, notify, openModal }) {
+export function createFeatures({
+  api,
+  state,
+  esc,
+  selectedTrip,
+  cityById,
+  loadItinerary,
+  loadWorkspace,
+  render,
+  notify,
+  openModal
+}) {
   let context = {};
 
   const button = (action, label, attributes = '') =>
-    `<button type="button" class="btn btn-outline" data-action="${action}" ${attributes}>${label}</button>`;
+    `
+      <button type="button" class="btn btn-outline" data-action="${action}" ${attributes}>
+        ${label}
+      </button>
+    `;
 
   function field(name, label, value = '', type = 'text', attributes = '') {
-    return `<label>${label}<input name="${name}" type="${type}" value="${esc(value ?? '')}" ${attributes}></label>`;
+    return `
+      <label
+      >
+        ${label}<input
+          name="${name}"
+          type="${type}"
+          value="${esc(value ?? '')}"
+          ${attributes}
+        />
+      </label>
+    `;
   }
 
   function form(content) {
-    return `<form id="feature-form" class="form-stack">${content}<p class="form-error" role="alert" hidden></p>
-      <button type="submit" class="btn btn-primary">Сохранить</button></form>`;
+    return `
+      <form id="feature-form" class="form-stack">
+        ${content}
+        <p class="form-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Сохранить</button>
+      </form>
+    `;
   }
 
   function modal() {
     const trip = selectedTrip();
-    const item = trip?.items.find(entry => entry.id === context.itemId);
+    const item = trip?.items.find((entry) => entry.id === context.itemId);
     switch (state.modal) {
       case 'edit-trip':
-        return ['Изменить поездку', form(
-          field('title', 'Название', trip.title, 'text', 'required maxlength="160"') +
-          field('start_date', 'Начало', trip.startDate, 'date', 'required') +
-          field('end_date', 'Окончание', trip.endDate, 'date', 'required')
-        )];
+        return [
+          'Изменить поездку',
+          form(
+            field('title', 'Название', trip.title, 'text', 'required maxlength="160"') +
+              field('start_date', 'Начало', trip.startDate, 'date', 'required') +
+              field('end_date', 'Окончание', trip.endDate, 'date', 'required')
+          )
+        ];
       case 'visit':
-        return ['Посещение и оценка', form(`<label>Оценка<select name="rating">
-          <option value="">Без оценки</option>${[1, 2, 3, 4, 5].map(value =>
-            `<option value="${value}" ${item.visit?.rating === value ? 'selected' : ''}>${value}</option>`
-          ).join('')}</select></label>`) +
-          (item.visited ? button('unvisit', 'Снять отметку о посещении') : '')];
+        return [
+          'Посещение и оценка',
+          form(`
+            <label
+            >
+              Оценка<select name="rating">
+                <option value="">Без оценки</option>
+                ${[1, 2, 3, 4, 5]
+      .map(
+        (value) =>
+          `
+            <option value="${value}" ${item.visit?.rating === value ? 'selected' : ''}>${value}</option>
+          `
+      )
+      .join('')}
+              </select>
+            </label>
+          `) + (item.visited ? button('unvisit', 'Снять отметку о посещении') : '')
+        ];
       case 'time':
-        return ['Время остановки', form(field('time', 'Дата и время (UTC)',
-          item.plannedTime ? new Date(item.plannedTime).toISOString().slice(0, 16) : '', 'datetime-local'))];
+        return [
+          'Время остановки',
+          form(
+            field(
+              'time',
+              'Дата и время (UTC)',
+              item.plannedTime
+                ? new Date(item.plannedTime).toISOString().slice(0, 16)
+                : '',
+              'datetime-local'
+            )
+          )
+        ];
       case 'notes':
-        return ['Заметки', `<div class="notes-list">${(item.notes || []).map(note => `
-          <article class="note-preview"><p>${esc(note.text)}</p>
-            ${button('edit-note', 'Изменить', `data-note="${note.id}"`)}
-            ${button('delete-note', 'Удалить', `data-note="${note.id}"`)}
-          </article>`).join('') || '<p>Заметок пока нет.</p>'}</div>` +
-          form(`<label>${context.noteId ? 'Изменить заметку' : 'Новая заметка'}
-            <textarea name="text" rows="4" required maxlength="5000">${esc(context.text || '')}</textarea></label>`)];
+        return [
+          'Заметки',
+          `<div class="notes-list">${
+            (item.notes || [])
+              .map(
+                (note) => `
+                  <article class="note-preview">
+                    <p>${esc(note.text)}</p>
+                    ${button('edit-note', 'Изменить', `data-note="${note.id}"`)}
+                    ${button('delete-note', 'Удалить', `data-note="${note.id}"`)}
+                  </article>
+                `
+              )
+              .join('') || '<p>Заметок пока нет.</p>'
+          }</div>` +
+            form(`
+              <label
+              >
+                ${context.noteId ? 'Изменить заметку' : 'Новая заметка'}
+                <textarea name="text" rows="4" required maxlength="5000">${esc(context.text || '')}</textarea>
+              </label>
+            `)
+        ];
       case 'catalog-edit': {
         const record = context.record || {};
         const place = context.place;
-        return [place ? 'Место в каталоге' : 'Город в каталоге', form(
-          field('name', 'Название', record.name, 'text', `required maxlength="${place ? 160 : 120}"`) +
-          (place ? field('category', 'Категория', record.category, 'text', 'required maxlength="80"') +
-            field('address', 'Адрес', record.address, 'text', 'required maxlength="255"') :
-            field('country', 'Страна', record.country, 'text', 'required maxlength="120"')) +
-          field('lat', 'Широта', record.lat, 'number', 'required min="-90" max="90" step="any"') +
-          field('lon', 'Долгота', record.lon, 'number', 'required min="-180" max="180" step="any"') +
-          field('description', 'Описание', record.description, 'text', 'maxlength="10000"') +
-          field('image_url', 'Ссылка на фотографию', record.image_url, 'url', 'maxlength="2048"')
-        )];
+        return [
+          place ? 'Место в каталоге' : 'Город в каталоге',
+          form(
+            field(
+              'name',
+              'Название',
+              record.name,
+              'text',
+              `required maxlength="${place ? 160 : 120}"`
+            ) +
+              (place
+                ? field(
+                    'category',
+                    'Категория',
+                    record.category,
+                    'text',
+                    'required maxlength="80"'
+                  ) +
+                  field(
+                    'address',
+                    'Адрес',
+                    record.address,
+                    'text',
+                    'required maxlength="255"'
+                  )
+                : field(
+                    'country',
+                    'Страна',
+                    record.country,
+                    'text',
+                    'required maxlength="120"'
+                  )) +
+              field(
+                'lat',
+                'Широта',
+                record.lat,
+                'number',
+                'required min="-90" max="90" step="any"'
+              ) +
+              field(
+                'lon',
+                'Долгота',
+                record.lon,
+                'number',
+                'required min="-180" max="180" step="any"'
+              ) +
+              field(
+                'description',
+                'Описание',
+                record.description,
+                'text',
+                'maxlength="10000"'
+              ) +
+              field(
+                'image_url',
+                'Ссылка на фотографию',
+                record.image_url,
+                'url',
+                'maxlength="2048"'
+              )
+          )
+        ];
       }
       case 'catalog-delete':
-        return ['Удалить запись каталога?', `<p>${esc(context.record.name)}</p>
-          ${button('confirm-catalog-delete', 'Удалить')}`];
-      default: return null;
+        return [
+          'Удалить запись каталога?',
+          `<p>${esc(context.record.name)}</p>
+                      ${button('confirm-catalog-delete', 'Удалить')}`
+        ];
+      default:
+        return null;
     }
   }
 
   function tripControls(trip) {
     const statuses = {
       planned: [['in_progress', 'Начать поездку']],
-      active: [['completed', 'Завершить поездку'], ['planned', 'Вернуть в планы']],
+      active: [
+        ['completed', 'Завершить поездку'],
+        ['planned', 'Вернуть в планы']
+      ],
       completed: [['planned', 'Вернуть в планы']]
     };
-    return button('edit-trip', 'Изменить') + (statuses[trip.status] || []).map(([value, label]) =>
-      button('trip-status', label, `data-status="${value}"`)
-    ).join('');
+    return (
+      button('edit-trip', 'Изменить') +
+      (statuses[trip.status] || [])
+        .map(([value, label]) => button('trip-status', label, `data-status="${value}"`))
+        .join('')
+    );
   }
 
   function itemControls(item, index, total) {
-    return `<div class="stop-bottom">
-      ${button('move-stop', '↑', `data-id="${item.id}" data-direction="-1" aria-label="Выше" ${index === 0 ? 'disabled' : ''}`)}
-      ${button('move-stop', '↓', `data-id="${item.id}" data-direction="1" aria-label="Ниже" ${index === total - 1 ? 'disabled' : ''}`)}
-      ${button('time', 'Время', `data-id="${item.id}"`)}
-      ${button('notes', 'Заметки', `data-id="${item.id}"`)}
-      ${button('visit', item.visited ? 'Изменить оценку' : 'Посещение и оценка', `data-id="${item.id}"`)}
-      </div>${item.plannedTime ? `<p>Запланировано (UTC): ${esc(item.plannedTime.slice(0, 16).replace('T', ' '))}</p>` : ''}`;
+    return `
+      <div class="stop-bottom">
+        ${button('move-stop', '↑', `data-id="${item.id}" data-direction="-1" aria-label="Выше" ${index === 0 ? 'disabled' : ''}`)}
+        ${button('move-stop', '↓', `data-id="${item.id}" data-direction="1" aria-label="Ниже" ${index === total - 1 ? 'disabled' : ''}`)}
+        ${button('time', 'Время', `data-id="${item.id}"`)}
+        ${button('notes', 'Заметки', `data-id="${item.id}"`)}
+        ${button('visit', item.visited ? 'Изменить оценку' : 'Посещение и оценка', `data-id="${item.id}"`)}
+      </div>
+      ${item.plannedTime ? `<p>Запланировано (UTC): ${esc(item.plannedTime.slice(0, 16).replace('T', ' '))}</p>` : ''}
+    `;
   }
 
   function catalog() {
     const city = cityById(state.catalogCity) || state.cities[0];
-    return `<section class="panel"><h2>Управление каталогом</h2>
-      <p>Изменения доступны аккаунтам с правами администратора.</p>
-      ${button('new-city', 'Добавить город')}
-      <label>Город<select id="catalog-city">${state.cities.map(entry =>
-        `<option value="${entry.id}" ${entry.id === city?.id ? 'selected' : ''}>${esc(entry.name)}, ${esc(entry.country)}</option>`
-      ).join('')}</select></label>
-      ${city ? `<div class="catalog-actions">${button('edit-city', 'Изменить город')}
-        ${button('delete-city', 'Удалить город')}${button('new-place', 'Добавить место')}</div>
-        <div class="notes-list">${(city.places || []).map(place => `<article class="note-preview"><h3>${esc(place.name)}</h3>
+    return `
+      <section class="panel">
+        <h2>
+          Управление каталогом
+        </h2>
+        <p>Изменения доступны аккаунтам с правами администратора.</p>
+        ${button('new-city', 'Добавить город')}
+        <label
+        >
+          Город<select id="catalog-city">
+            ${state.cities
+        .map(
+          (entry) =>
+            `
+              <option value="${entry.id}" ${entry.id === city?.id ? 'selected' : ''}>
+                ${esc(entry.name)}, ${esc(entry.country)}
+              </option>
+            `
+        )
+        .join('')}
+          </select>
+        </label>
+        ${
+    city
+      ? `
+        <div class="catalog-actions">
+          ${button('edit-city', 'Изменить город')}
+          ${button('delete-city', 'Удалить город')}
+          ${button('new-place', 'Добавить место')}
+        </div>
+        <div class="notes-list">
+          ${(city.places || [])
+    .map(
+      (place) => `
+        <article class="note-preview">
+          <h3>
+            ${esc(place.name)}
+          </h3>
           <p>${esc(place.kind)} · ${esc(place.address)}</p>
           <p>${esc(place.description || '')}</p>
           ${button('edit-place', 'Изменить', `data-id="${place.id}"`)}
-          ${button('delete-place', 'Удалить', `data-id="${place.id}"`)}</article>`).join('')}</div>` : ''}
-    </section>`;
+          ${button('delete-place', 'Удалить', `data-id="${place.id}"`)}
+        </article>
+      `
+    )
+    .join('')}
+        </div>
+      `
+      : ''
+  }
+      </section>
+    `;
   }
 
   async function action(name, element) {
@@ -105,14 +282,19 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
     const city = cityById(state.catalogCity) || state.cities[0];
     const itemId = element.dataset.id;
     switch (name) {
-      case 'edit-trip': openModal(name); return true;
+      case 'edit-trip':
+        openModal(name);
+        return true;
       case 'trip-status':
-        Object.assign(trip, await api.updateTrip(trip.id, { status: element.dataset.status }));
+        Object.assign(
+          trip,
+          await api.updateTrip(trip.id, { status: element.dataset.status })
+        );
         await loadItinerary(trip, true);
         notify('Статус сохранён');
         return true;
       case 'move-stop': {
-        const ids = trip.items.map(item => item.id);
+        const ids = trip.items.map((item) => item.id);
         const index = ids.indexOf(itemId);
         const target = index + Number(element.dataset.direction);
         if (index < 0 || target < 0 || target >= ids.length) return true;
@@ -126,7 +308,10 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
       case 'visit':
       case 'notes':
         if (name === 'notes') {
-          trip.items.find(item => item.id === itemId).notes = await api.notes(trip.id, itemId);
+          trip.items.find((item) => item.id === itemId).notes = await api.notes(
+            trip.id,
+            itemId
+          );
         }
         context = { itemId };
         openModal(name);
@@ -138,7 +323,9 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
         notify('Отметка снята');
         return true;
       case 'edit-note': {
-        const note = trip.items.find(item => item.id === context.itemId).notes.find(note => String(note.id) === element.dataset.note);
+        const note = trip.items
+          .find((item) => item.id === context.itemId)
+          .notes.find((note) => String(note.id) === element.dataset.note);
         context.noteId = note.id;
         context.text = note.text;
         render();
@@ -148,7 +335,10 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
         await api.deleteNote(trip.id, context.itemId, element.dataset.note);
         context.noteId = null;
         context.text = '';
-        trip.items.find(item => item.id === context.itemId).notes = await api.notes(trip.id, context.itemId);
+        trip.items.find((item) => item.id === context.itemId).notes = await api.notes(
+          trip.id,
+          context.itemId
+        );
         notify('Заметка удалена');
         return true;
       case 'new-city':
@@ -158,11 +348,20 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
       case 'edit-place':
       case 'delete-place': {
         const place = name.endsWith('place');
-        const record = name.startsWith('new') ? null : place ?
-          city.places.find(entry => entry.id === itemId) : city;
-        context = { place, cityId: place || record ? city?.id : null,
+        const record = name.startsWith('new')
+          ? null
+          : place
+            ? city.places.find((entry) => entry.id === itemId)
+            : city;
+        context = {
+          place,
+          cityId: place || record ? city?.id : null,
           placeId: place ? record?.id : null,
-          record: place && record ? { ...record, category: record.kind, address: record.address } : record };
+          record:
+            place && record
+              ? { ...record, category: record.kind, address: record.address }
+              : record
+        };
         openModal(name.startsWith('delete') ? 'catalog-delete' : 'catalog-edit');
         return true;
       }
@@ -171,7 +370,8 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
         await loadWorkspace();
         notify('Запись удалена');
         return true;
-      default: return false;
+      default:
+        return false;
     }
   }
 
@@ -180,14 +380,23 @@ export function createFeatures({ api, state, esc, selectedTrip, cityById, loadIt
     const trip = selectedTrip();
     switch (state.modal) {
       case 'edit-trip':
-        if (fields.end_date < fields.start_date) throw new Error('Окончание должно быть не раньше начала.');
+        if (fields.end_date < fields.start_date)
+          throw new Error('Окончание должно быть не раньше начала.');
         Object.assign(trip, await api.updateTrip(trip.id, fields));
         break;
       case 'visit':
-        await api.markVisit(trip.id, context.itemId, fields.rating ? Number(fields.rating) : null);
+        await api.markVisit(
+          trip.id,
+          context.itemId,
+          fields.rating ? Number(fields.rating) : null
+        );
         break;
       case 'time':
-        await api.planTime(trip.id, context.itemId, fields.time ? fields.time + ':00Z' : null);
+        await api.planTime(
+          trip.id,
+          context.itemId,
+          fields.time ? fields.time + ':00Z' : null
+        );
         break;
       case 'notes':
         await api.saveNote(trip.id, context.itemId, context.noteId, fields.text.trim());
